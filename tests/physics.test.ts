@@ -1,0 +1,203 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { AnimationMixer, Box3, Vector3 } from 'three';
+import { Explorer, rest } from '../src/controller';
+import { settings } from '../src/config';
+import {
+  colliders,
+  constrain,
+  foundations,
+  fromMeters,
+  groundY,
+  height,
+  homes,
+  mainX,
+  obstacle,
+  radius,
+  roadDistance,
+  solid,
+  toMeters,
+  westZ,
+} from '../src/geo';
+import { mapProblem, mapFailure } from '../src/mapPolicy';
+import { ecefToLocal } from '../src/tiles';
+const approx = (a: number, b: number, tol = 1e-6) => assert(Math.abs(a - b) < tol, a + ' vs ' + b);
+function free() {
+  colliders.length = 0;
+  solid(151, 155, 1, 1);
+  const p = new Explorer();
+  p.ready();
+  return p;
+}
+test('pin WGS84, arah utara, meter dan titik simpang', () => {
+  assert.deepEqual(settings.center, [-7.4009092, 109.1586991]);
+  assert.equal(homes.length, 31);
+  assert.equal(homes.filter((h) => Math.hypot(h.x, h.z) < radius).length, 23);
+  approx(mainX(-2.444), 8.523);
+  approx(westZ(8.523), -2.444);
+  const [lat, lon] = fromMeters(100, -100);
+  assert(lat > settings.center[0] && lon > settings.center[1]);
+  const [x, z] = toMeters(lat, lon);
+  approx(x, 100);
+  approx(z, -100);
+  approx(100 / (lat - settings.center[0]), 110593, 2);
+  approx(100 / (lon - settings.center[1]), 110398, 2);
+  const m = ecefToLocal([0, 0], 40);
+  const q = new Vector3(6378180, 2, 4).applyMatrix4(m);
+  approx(q.x, 2);
+  approx(q.y, 3);
+  approx(q.z, -4);
+});
+test('diam sampai collider tersedia, titik awal aman dan jalur jalan terbuka', () => {
+  colliders.length = 0;
+  const p = new Explorer();
+  p.step(0.1, { ...rest(), forward: 1 });
+  approx(p.x, settings.spawn.x);
+  approx(p.z, settings.spawn.z);
+  assert.throws(() => p.ready());
+  foundations();
+  p.ready();
+  assert(roadDistance(p.x, p.z) < -1);
+  for (let k = -100; k <= 100; k += 0.1) {
+    if (k <= 8.52) assert(!obstacle(k, westZ(k)));
+    assert(!obstacle(mainX(k), k));
+  }
+});
+test('jalan → lari → berputar → berhenti → reset', () => {
+  const p = free();
+  for (let i = 0; i < 40; i++) p.step(1 / 50, { ...rest(), forward: 1 });
+  approx(p.speed, settings.motion.walk, 0.002);
+  const yaw = p.yaw;
+  p.rotate(1.5, 0);
+  p.step(0.016, { ...rest(), forward: 1 });
+  assert(p.yaw > yaw && p.yaw < yaw + 1.5 && Math.abs(p.facing - yaw) < 0.3);
+  for (let i = 0; i < 48; i++) p.step(0.02, { ...rest(), forward: 1, run: true });
+  approx(p.speed, settings.motion.run, 0.002);
+  approx(p.facing, yaw + 1.5, 0.002);
+  for (let i = 0; i < 50; i++) p.step(0.02, rest());
+  approx(p.speed, 0, 0.001);
+  p.reset();
+  approx(p.x, settings.spawn.x);
+  approx(p.z, settings.spawn.z);
+  approx(p.yaw, yaw);
+});
+test('batas 100 m, 72 arah dan gerak diagonal, berjalan maupun berlari', () => {
+  for (let i = 0; i < 72; i++) {
+    const p = free(),
+      a = (i * Math.PI) / 36;
+    p.x = 97 * Math.sin(a);
+    p.z = -97 * Math.cos(a);
+    p.y = groundY(p.x, p.z);
+    p.view = p.yaw = a - (i % 2 ? Math.PI / 4 : 0);
+    for (let j = 0; j < 38; j++) {
+      p.step(0.09, { right: i % 2, forward: 1, run: i % 3 !== 0 });
+      assert(p.distance <= 100 + 1e-9);
+      approx(p.y, groundY(p.x, p.z));
+    }
+    assert(p.nearEdge);
+    approx(p.distance, 100);
+    approx(Math.hypot(...constrain(200 * Math.cos(a), 200 * Math.sin(a))), 100);
+  }
+});
+test('pijakan, gravitasi dan pemulihan otomatis', () => {
+  const p = free();
+  p.y += 1;
+  p.step(0.1, rest());
+  assert(p.vy < 0 && p.y > groundY(p.x, p.z));
+  for (let i = 0; i < 30; i++) p.step(0.02, rest());
+  approx(p.y, groundY(p.x, p.z));
+  p.x = NaN;
+  p.step(0.02, rest());
+  approx(p.x, settings.spawn.x);
+  p.z = 155;
+  p.step(0.02, rest());
+  assert(p.distance < 100);
+  p.y = -100;
+  p.step(0.02, rest());
+  approx(p.y, groundY(p.x, p.z));
+  assert.equal(p.recoveries, 3);
+});
+test('penghalang putar, kamera memendek, karakter tidak menembus dinding tipis', () => {
+  const p = free();
+  p.view = p.yaw = 0;
+  solid(p.x, p.z + 1.5, 4, 0.03, 0.25, 4);
+  const pos = p.camera(0.02);
+  assert(p.boom < 1.5 && !obstacle(pos.x, pos.z, 0.1, pos.y - height(pos.x, pos.z)));
+  p.dolly(-50);
+  approx(p.zoom, settings.camera.min);
+  p.dolly(50);
+  approx(p.zoom, settings.camera.max);
+  solid(p.x, p.z - 1.5, 8, 0.02, 0, 4);
+  for (let i = 0; i < 160; i++) {
+    p.step(0.18, { ...rest(), forward: 1, run: true });
+    assert(!obstacle(p.x, p.z));
+    assert(p.z > settings.spawn.z - 1.5);
+  }
+  assert(p.z < settings.spawn.z - 1);
+  foundations();
+  for (const b of homes) {
+    assert(obstacle(b.x, b.z));
+    for (const [x, z] of b.points) assert(obstacle(x, z, 0));
+  }
+});
+test('lintasan jalan utama hingga batas utara dan selatan', () => {
+  for (const sign of [-1, 1]) {
+    const p = new Explorer();
+    foundations();
+    p.ready();
+    for (let i = 0; i < 900; i++) {
+      const next = p.z + sign * 0.4;
+      p.view = Math.atan2(mainX(next) - p.x, p.z - next);
+      p.step(1 / 30, { ...rest(), forward: 1, run: true });
+      assert(!obstacle(p.x, p.z));
+      approx(p.y, groundY(p.x, p.z));
+      assert(p.distance <= 100 + 1e-9);
+      if (p.distance >= 99.999) break;
+    }
+    assert(p.distance > 99.99);
+    assert.equal(p.recoveries, 0);
+  }
+});
+test('kesalahan sumber, key, cakupan, jaringan dan kuota', () => {
+  const config = { ...settings.maps, source: 'google', key: '' };
+  assert.match(mapProblem(true, config), /Kunci/);
+  config.key = 'simulasi';
+  assert.match(mapProblem(true, config), /verifikasi/);
+  config.surveyed = true;
+  config.altitude = 25;
+  assert.equal(mapProblem(true, config), '');
+  assert.match(mapProblem(false, config), /WebGL/);
+  assert.match(mapProblem(true, config, false), /internet/);
+  assert.match(mapFailure(403), /ditolak/);
+  assert.match(mapFailure(429), /Kuota/);
+  assert.match(mapFailure(408), /tunggu/);
+});
+test('GLB benar-benar dimuat, tinggi dan tiga animasi valid, telapak menyentuh tanah', async () => {
+  const bytes = fs.readFileSync('public/assets/penjelajah.glb');
+  const g = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
+  assert.deepEqual(
+    g.animations.map((c) => c.name),
+    ['Idle', 'Walk', 'Run'],
+  );
+  const size = new Box3().setFromObject(g.scene, true).getSize(new Vector3());
+  assert(size.y > 1.72 && size.y < 1.85);
+  const mixer = new AnimationMixer(g.scene);
+  for (const clip of g.animations) {
+    mixer.stopAllAction();
+    mixer.clipAction(clip).play();
+    let max = 0,
+      min = 0;
+    for (let k = 0; k < 60; k++) {
+      mixer.update(clip.duration / 60);
+      g.scene.updateMatrixWorld(true);
+      const foot = Math.min(
+        ...['ShoeL', 'ShoeR'].map((n) => new Box3().setFromObject(g.scene.getObjectByName(n)!, true).min.y),
+      );
+      max = Math.max(max, foot);
+      min = Math.min(min, foot);
+    }
+    assert(min > -0.02 && max < 0.08, clip.name + ' ' + min + '/' + max);
+  }
+});

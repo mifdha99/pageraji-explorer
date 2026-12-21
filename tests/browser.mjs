@@ -1,0 +1,217 @@
+// After npm run build, serve docs over HTTP. No paid service requests in tests.
+import { chromium } from 'playwright';
+import { strict as assert } from 'node:assert';
+import { mkdirSync } from 'node:fs';
+const url = process.env.APP_URL || 'http://127.0.0.1:8384/';
+const mode = process.argv[2] || 'desktop',
+  mobile = mode === 'touch';
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: process.env.CHROME_PATH
+    ? [
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+        '--ignore-gpu-blocklist',
+      ]
+    : [],
+});
+const errors = [],
+  failed = [];
+try {
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 393, height: 852 } : { width: 1366, height: 825 },
+    hasTouch: mobile,
+    isMobile: mobile,
+  });
+  page.setDefaultTimeout(40000);
+  const click = (id) => page.locator('#' + id).click();
+  const read = (id) => page.locator('#' + id).innerText();
+  const info = async () => await page.locator('#performance').textContent();
+  const dist = async () => Number((await read('meters')).replace(' m', '').replace(',', '.'));
+  const shot = async (name) => {
+    if (!process.env.SHOTS) return;
+    mkdirSync(process.env.SHOTS, { recursive: true });
+    await page.screenshot({ path: process.env.SHOTS + '/' + name + '.jpg', quality: 87 });
+  };
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('requestfailed', (r) => failed.push(new URL(r.url()).pathname));
+  let calls = 0;
+  await page.route('https://tile.googleapis.com/**', (r) => {
+    calls++;
+    return r.fulfill({
+      status: 403,
+      headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ error: { code: 403, message: 'Simulated rejection' } }),
+    });
+  });
+  if (mode === 'network') await page.route('**/penjelajah.glb', (r) => r.abort('internetdisconnected'));
+  if (mode === 'texture') await page.route('**/roof_tiles.webp', (r) => r.abort('internetdisconnected'));
+  const start = Date.now();
+  await page.goto(url);
+  await page.waitForSelector('#play:enabled');
+  console.log(
+    mode,
+    browser.version(),
+    'load ms',
+    Date.now() - start,
+    await read('play'),
+    await page.locator('#notice').textContent(),
+  );
+  if (mode === 'network') {
+    assert.match(await read('notice'), /Karakter 3D gagal/);
+    assert.match(await read('play'), /Coba lagi/);
+    await page.unroute('**/penjelajah.glb');
+    await click('play');
+    await page.waitForSelector('#play:enabled');
+  }
+  if (mode === 'texture') assert.match(await read('notice'), /tekstur/);
+  if (mode === 'invalid') {
+    assert(calls > 0);
+    assert.match(await read('notice'), /ditolak/);
+  } else assert.equal(calls, 0);
+  assert.equal(await read('play'), 'Mulai Jelajah');
+  await shot(mode + '-awal');
+  await click('play');
+  await page.waitForSelector('body[data-screen=game]');
+  await page.waitForTimeout(550);
+  await shot(mode + '-jalan');
+  const initial = await dist();
+  assert.equal(initial, 9.1);
+  await click('menu');
+  await page.check('#debug');
+  await click('resume');
+  assert.match(await info(), /jalur terhalang 0/);
+  assert.match(await info(), /Pemulihan 0/);
+  console.log('initial', await info());
+  if (mode === 'desktop' || mode === 'touch') {
+    const raf = async (ms) =>
+      page.evaluate(async (t) => {
+        const start = performance.now(),
+          samples = [];
+        let now = start;
+        while (now - start < t) {
+          await new Promise(requestAnimationFrame);
+          let next = performance.now();
+          samples.push(next - now);
+          now = next;
+        }
+        const s = samples.sort((a, b) => a - b);
+        return {
+          frames: s.length,
+          seconds: (now - start) / 1000,
+          fps: +((s.length * 1000) / (now - start)).toFixed(2),
+          p95ms: +s[Math.floor(0.95 * s.length)].toFixed(1),
+          res: [document.querySelector('#view').width, document.querySelector('#view').height],
+        };
+      }, ms);
+    console.log('idle', await raf(2800));
+    if (mobile) {
+      const session = await page.context().newCDPSession(page);
+      const touch = (type, ...points) =>
+        session.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+      const r = await page.locator('#stick').boundingBox();
+      const left = { id: 1, x: r.x + r.width / 2, y: r.y + r.height / 2 - 43 };
+      const camera = { id: 2, x: 315, y: 439 };
+      await touch('touchStart', left);
+      await page.waitForTimeout(950);
+      console.log('moving', await raf(4800));
+      await touch('touchStart', left, camera);
+      const original = await dist();
+      for (let i = 1; i <= 9; i++)
+        await touch('touchMove', left, { ...camera, x: camera.x - i * 12, y: camera.y - i * 4 });
+      await page.waitForTimeout(800);
+      const result = await info();
+      console.log('multi', original, await dist(), result);
+      assert(!result.includes('Kamera 7.2°'));
+      assert(!result.includes('0.00 m/s'));
+      assert(Math.abs(original - (await dist())) > 0.15);
+      await touch('touchEnd');
+      // Return to an unobstructed section before checking full sprint speed.
+      await page.locator('#reset').tap();
+      await page.waitForTimeout(400);
+      await page.locator('#run').tap();
+      assert.equal(await page.getAttribute('#run', 'aria-pressed'), 'true');
+      await touch('touchStart', left);
+      await page.waitForTimeout(900);
+      console.log('sprint', await info());
+      assert.match(await info(), /4\.50 m\/s/);
+      await touch('touchEnd');
+      await page.locator('#reset').tap();
+      await page.waitForTimeout(300);
+      assert.equal(await dist(), initial);
+      await page.setViewportSize({ width: 852, height: 393 });
+      await page.waitForTimeout(550);
+      const ids = ['#dial', '#stick', '#run', '#reset', 'footer'];
+      const rects = await Promise.all(ids.map((id) => page.locator(id).boundingBox()));
+      for (const [j, a] of rects.entries())
+        for (const b of rects.slice(j + 1))
+          assert(
+            a.x + a.width <= b.x || a.y + a.height <= b.y || b.x + b.width <= a.x || b.y + b.height <= a.y,
+            'overlap ' + JSON.stringify([a, b]),
+          );
+      await click('menu');
+      await page.uncheck('#debug');
+      await click('resume');
+      await shot('touch-lanskap');
+    } else {
+      await page.keyboard.down('w');
+      await page.waitForTimeout(950);
+      console.log('moving', await raf(4800), await info());
+      await page.keyboard.up('w');
+      assert.notEqual(await dist(), initial);
+      await page.keyboard.down('Shift');
+      await page.keyboard.down('ArrowUp');
+      await page.waitForTimeout(1400);
+      assert.match(await info(), /4\.50 m\/s/);
+      await page.keyboard.up('ArrowUp');
+      await page.keyboard.up('Shift');
+      await page.mouse.move(800, 390);
+      await page.mouse.down();
+      await page.mouse.move(960, 410, { steps: 6 });
+      await page.mouse.up();
+      await page.mouse.wheel(0, 280);
+      await page.waitForTimeout(700);
+      assert(!(await info()).includes('Kamera 7.2°'));
+      await page.keyboard.press('r');
+      await page.waitForTimeout(500);
+      assert.equal(await dist(), initial);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#panel[open]');
+      await page.locator('#quality button').nth(2).click();
+      assert.equal(await page.locator('#quality button').nth(2).getAttribute('aria-pressed'), 'true');
+      await page.locator('#quality button').first().click();
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#panel', { state: 'hidden' });
+      await page.keyboard.down('Shift');
+      await page.keyboard.down('w');
+      await page.waitForSelector('#edge:visible', { timeout: 45000 });
+      await page.waitForTimeout(3200);
+      await page.keyboard.up('w');
+      await page.keyboard.up('Shift');
+      assert.equal(await dist(), 100);
+      assert.equal(await read('edge'), 'Batas area eksplorasi');
+      console.log('edge', await info());
+      await click('menu');
+      await page.uncheck('#debug');
+      await click('resume');
+      await page.waitForTimeout(1200);
+      await shot('desktop-batas');
+    }
+  } else if (mode === 'webgl') {
+    assert.match(await info(), /WebGL 2/);
+    await page.keyboard.down('w');
+    await page.waitForTimeout(4500);
+    await page.keyboard.up('w');
+    console.log('GPU after', await info());
+    assert.notEqual(await dist(), initial);
+  }
+  assert.deepEqual(errors, []);
+  if (!['network', 'texture'].includes(mode)) assert.deepEqual(failed, []);
+  console.log('PASS', mode, calls, 'Google calls intercepted');
+} finally {
+  await browser.close();
+}
