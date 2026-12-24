@@ -2,7 +2,15 @@
 
 Pengujian lokal memakai Chromium headless 138.0.7204.0, Linux x86-64, host virtual AMD EPYC 9V74. Perangkat Android fisik dan GPU fisik belum diuji. Semua gambar di [screenshots](screenshots/) diambil saat menjalankan aplikasi. Foto Street View tidak disimpan dalam repositori.
 
-## Kinerja
+## Verifikasi langsung setelah publikasi
+
+[Deploy GitHub Pages](https://github.com/mifdha99/pageraji-explorer/actions/runs/51667493189) untuk [versi 438389a](https://github.com/mifdha99/pageraji-explorer/commit/438389ae94f316ef63cf1eb387c4b9cb976fce4f) berhasil. Pengujian tambahan dilakukan di Chrome pada [halaman publik](https://mifdha99.github.io/pageraji-explorer/?v=438389a) dengan tampilan 1366 × 585, WebGL 2, kualitas Sedang. Identitas perangkat dan GPU fisik tidak diverifikasi.
+
+- Tombol pembanding memuat panorama resmi Jl. Gedong Papak pada sudut barat yang sama dengan tautan Juni 2015. Terlihat kebun, gang, motor dan rumah. Tampilan Google terpisah dari kamera permainan.
+- Mulai Jelajah menampilkan karakter pada 5,3 m. Setelah maju dan berlari, jarak pada HUD melewati 3,9 m, 6,7 m dan 21,6 m. Karakter berhenti di 100,0 m dengan pesan batas. Reset mengembalikan jarak ke 5,3 m.
+- Panel mencatat 295 penghalang, nol titik pusat jalan terblokir dan nol pemulihan. Sampel FPS terbaca 26,8 setelah berjalan, 28,0 sesudah lari dan 29,2 saat mencapai batas. Resolusi adaptif internal 1147 × 491. Ini pembacaan sesaat, bukan jaminan kecepatan berkelanjutan atau performa perangkat Android.
+
+## Kinerja lokal
 
 Hasil berikut berasal dari build produksi dengan perbaikan kamera di dekat tanaman. Mesin uji menjalankan jalur cadangan Canvas CPU karena GPU terdeteksi sebagai emulasi. Pengukuran menggunakan requestAnimationFrame selama sekitar 2,8 detik saat diam dan 4,8 detik saat maju setelah 950 ms pemanasan. P95 adalah waktu yang tidak terlampaui oleh 95% frame.
 
