@@ -50,6 +50,12 @@ try {
   });
   if (mode === 'network') await page.route('**/penjelajah.glb', (r) => r.abort('internetdisconnected'));
   if (mode === 'texture') await page.route('**/roof_tiles.webp', (r) => r.abort('internetdisconnected'));
+  let embeds = 0;
+  await page.route('https://www.google.com/maps/embed**', (r) => {
+    embeds++;
+    assert.match(r.request().url(), /5nDp1aewhBZoSSCHmh_nHQ/);
+    return r.fulfill({ contentType: 'text/html', body: '<p>Map frame stub</p>' });
+  });
   const start = Date.now();
   await page.goto(url);
   await page.waitForSelector('#play:enabled');
@@ -75,18 +81,68 @@ try {
   } else assert.equal(calls, 0);
   assert.equal(await read('play'), 'Mulai Jelajah');
   await shot(mode + '-awal');
+  assert.equal(embeds, 0);
+  if (['study', 'touch', 'desktop', 'webgl'].includes(mode)) {
+    await click('streetView');
+    await page.waitForSelector('body[data-screen=study]');
+    await page.waitForTimeout(950);
+    await shot(mode + '-simpang');
+    if (mode === 'study') {
+      await page.mouse.move(1010, 350);
+      await page.mouse.down();
+      await page.mouse.move(200, 350, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(1000);
+      await shot('study-utama');
+    }
+    await click('original');
+    await page.waitForSelector('#reference iframe');
+    await page.waitForFunction(() => document.querySelector('#reference iframe')?.contentWindow !== null);
+    assert.equal(await page.getAttribute('#original', 'aria-pressed'), 'true');
+    await click('local');
+    assert.equal(embeds, 1);
+    await click('leaveStudy');
+    assert.equal(await page.locator('iframe').count(), 0);
+  }
   await click('play');
   await page.waitForSelector('body[data-screen=game]');
   await page.waitForTimeout(550);
   await shot(mode + '-jalan');
   const initial = await dist();
-  assert.equal(initial, 9.1);
+  assert.equal(initial, 5.3);
   await click('menu');
   await page.check('#debug');
   await click('resume');
   assert.match(await info(), /jalur terhalang 0/);
   assert.match(await info(), /Pemulihan 0/);
   console.log('initial', await info());
+  if (mode === 'study') {
+    await click('menu');
+    await page.uncheck('#debug');
+    await click('resume');
+    await page.keyboard.down('w');
+    await page.waitForTimeout(2590);
+    await page.keyboard.up('w');
+    await page.waitForTimeout(1220);
+    const pos = await dist();
+    await click('menu');
+    await click('studyMenu');
+    await click('leaveStudy');
+    assert.equal(await dist(), pos);
+    for (const [name, dx, dy] of [
+      ['motor', 233, 15],
+      ['rumah', -429, 7],
+      ['utara', -154, 0],
+      ['timur', -282, 0],
+    ]) {
+      await page.mouse.move(686, 450);
+      await page.mouse.down();
+      await page.mouse.move(686 + dx, 450 + dy, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(1350);
+      await shot('study-' + name);
+    }
+  }
   if (mode === 'desktop' || mode === 'touch') {
     const raf = async (ms) =>
       page.evaluate(async (t) => {
@@ -126,7 +182,7 @@ try {
       await page.waitForTimeout(800);
       const result = await info();
       console.log('multi', original, await dist(), result);
-      assert(!result.includes('Kamera 7.2°'));
+      assert(!result.includes('Kamera 279.8°'));
       assert(!result.includes('0.00 m/s'));
       assert(Math.abs(original - (await dist())) > 0.15);
       await touch('touchEnd');
@@ -163,43 +219,45 @@ try {
       console.log('moving', await raf(4800), await info());
       await page.keyboard.up('w');
       assert.notEqual(await dist(), initial);
-      await page.keyboard.down('Shift');
-      await page.keyboard.down('ArrowUp');
-      await page.waitForTimeout(1400);
-      assert.match(await info(), /4\.50 m\/s/);
-      await page.keyboard.up('ArrowUp');
-      await page.keyboard.up('Shift');
-      await page.mouse.move(800, 390);
-      await page.mouse.down();
-      await page.mouse.move(960, 410, { steps: 6 });
-      await page.mouse.up();
-      await page.mouse.wheel(0, 280);
-      await page.waitForTimeout(700);
-      assert(!(await info()).includes('Kamera 7.2°'));
-      await page.keyboard.press('r');
-      await page.waitForTimeout(500);
-      assert.equal(await dist(), initial);
-      await page.keyboard.press('Escape');
-      await page.waitForSelector('#panel[open]');
-      await page.locator('#quality button').nth(2).click();
-      assert.equal(await page.locator('#quality button').nth(2).getAttribute('aria-pressed'), 'true');
-      await page.locator('#quality button').first().click();
-      await page.keyboard.press('Escape');
-      await page.waitForSelector('#panel', { state: 'hidden' });
-      await page.keyboard.down('Shift');
-      await page.keyboard.down('w');
-      await page.waitForSelector('#edge:visible', { timeout: 45000 });
-      await page.waitForTimeout(3200);
-      await page.keyboard.up('w');
-      await page.keyboard.up('Shift');
-      assert.equal(await dist(), 100);
-      assert.equal(await read('edge'), 'Batas area eksplorasi');
-      console.log('edge', await info());
-      await click('menu');
-      await page.uncheck('#debug');
-      await click('resume');
-      await page.waitForTimeout(1200);
-      await shot('desktop-batas');
+      if (!process.env.PERF_ONLY) {
+        await page.keyboard.down('Shift');
+        await page.keyboard.down('ArrowUp');
+        await page.waitForTimeout(1400);
+        assert.match(await info(), /4\.50 m\/s/);
+        await page.keyboard.up('ArrowUp');
+        await page.keyboard.up('Shift');
+        await page.mouse.move(800, 390);
+        await page.mouse.down();
+        await page.mouse.move(960, 410, { steps: 6 });
+        await page.mouse.up();
+        await page.mouse.wheel(0, 280);
+        await page.waitForTimeout(700);
+        assert(!(await info()).includes('Kamera 279.8°'));
+        await page.keyboard.press('r');
+        await page.waitForTimeout(500);
+        assert.equal(await dist(), initial);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#panel[open]');
+        await page.locator('#quality button').nth(2).click();
+        assert.equal(await page.locator('#quality button').nth(2).getAttribute('aria-pressed'), 'true');
+        await page.locator('#quality button').first().click();
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#panel', { state: 'hidden' });
+        await page.keyboard.down('Shift');
+        await page.keyboard.down('w');
+        await page.waitForSelector('#edge:visible', { timeout: 45000 });
+        await page.waitForTimeout(3200);
+        await page.keyboard.up('w');
+        await page.keyboard.up('Shift');
+        assert.equal(await dist(), 100);
+        assert.equal(await read('edge'), 'Batas area eksplorasi');
+        console.log('edge', await info());
+        await click('menu');
+        await page.uncheck('#debug');
+        await click('resume');
+        await page.waitForTimeout(1200);
+        await shot('desktop-batas');
+      }
     }
   } else if (mode === 'webgl') {
     assert.match(await info(), /WebGL 2/);

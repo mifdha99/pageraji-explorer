@@ -2,6 +2,7 @@ import * as T from 'three';
 import { settings, type Quality } from './config';
 import { Explorer } from './controller';
 import { avatar } from './avatar';
+import { vehicles } from './vehicles.js';
 import { buildings, utilities } from './buildings.js';
 import { gardens } from './garden.js';
 import { ground, lights, sky } from './terrain.js';
@@ -60,7 +61,11 @@ export async function createWorld(
     report(s);
     await frame();
   };
-  const options = { antialias: true, alpha: false, powerPreference: 'high-performance' as const };
+  const options = {
+    antialias: !matchMedia('(pointer:coarse)').matches,
+    alpha: false,
+    powerPreference: 'high-performance' as const,
+  };
   // Use the software path directly on hosts with emulated GPUs. A separate
   // temporary canvas keeps the output canvas available to Canvas2D.
   const probe = document.createElement('canvas').getContext('webgl2');
@@ -86,13 +91,10 @@ export async function createWorld(
   await next('Menempatkan bangunan dan penghalang…');
   buildings();
   utilities();
+  vehicles();
   flush(scene);
-  const flags = [
-    flag(scene, 2.84, -9.65, 1.4, 4.55),
-    flag(scene, -39, westZ(-39) - 4.3, 1.24, 6.7),
-    flag(scene, mainX(32) + 3.23, 32, 1.1, 4.7),
-  ];
-  await next('Menata vegetasi dan pencahayaan…');
+  const flags = [flag(scene, -39, westZ(-39) - 4.3, 1.24, 6.7)];
+  await next('Menata pohon pisang, kelapa dan semak…');
   gardens();
   flush(scene);
   await next('Memuat karakter dan animasi…');
@@ -103,15 +105,33 @@ export async function createWorld(
     viewRadius = 60,
     lastX = Infinity,
     lastZ = Infinity;
+  let study = false;
+  const viewpoint = settings.reference.junction;
+  let azimuth = settings.reference.heading,
+    elevation = settings.reference.tilt;
+  function panStudy(dx: number, dy: number) {
+    if (!study) return;
+    azimuth -= dx * 0.13;
+    elevation = Math.max(-62, Math.min(64, elevation + dy * 0.117));
+  }
+  function studyView(on: boolean) {
+    if (!on) {
+      azimuth = settings.reference.heading;
+      elevation = settings.reference.tilt;
+    }
+    study = on;
+    lastX = Infinity;
+    resize();
+  }
   function resize() {
     const w = canvas.clientWidth || innerWidth,
       h = canvas.clientHeight || innerHeight;
-    camera.fov = w > h ? 55 : 64;
+    camera.fov = study ? (w > h ? 65 : 73) : w > h ? 55 : 64;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const q = settings.quality[quality];
     if ('setMotionBudget' in renderer)
-      renderer.setMotionBudget(quality === 'Tinggi' ? 248000 : quality === 'Sedang' ? 98000 : 92000);
+      renderer.setMotionBudget(quality === 'Tinggi' ? 188000 : quality === 'Sedang' ? 76000 : 73500);
     renderer.setPixelRatio(Math.min(scale, Math.sqrt(q.pixels / (w * h))));
     renderer.setSize(w, h, false);
   }
@@ -126,32 +146,33 @@ export async function createWorld(
       S.map?.dispose();
       S.map = null;
       S.mapSize.setScalar(q.shadow || 512);
-      gpu.shadowMap.enabled = q.shadow > 0;
+      gpu.shadowMap.enabled = true;
+      gpu.shadowMap.type = level === 'Rendah' ? T.PCFShadowMap : T.PCFSoftShadowMap;
       gpu.shadowMap.needsUpdate = true;
       scene.traverse((o) => {
         if (o instanceof T.Mesh) o.material.needsUpdate = true;
       });
     }
-    if (scene.fog instanceof T.Fog) scene.fog.far = level === 'Rendah' ? 80 : level === 'Sedang' ? 103 : 119;
+    if (scene.fog instanceof T.Fog) scene.fog.far = level === 'Rendah' ? 98 : level === 'Sedang' ? 122 : 139;
     resize();
   }
   change(quality);
   addEventListener('resize', resize);
   const detail = (meshes as [T.Mesh, string][]).filter(([, name]) =>
-    ['meadow', 'leaf', 'foliage', 'fronds', 'shadow', 'solid', 'palm', 'roof'].includes(name),
+    ['meadow', 'leaf', 'foliage', 'fronds', 'shadow', 'vehicle', 'solid', 'palm', 'roof'].includes(name),
   );
-  function lod() {
-    if (Math.hypot(lastX - player.x, lastZ - player.z) < 2) return;
-    lastX = player.x;
-    lastZ = player.z;
+  function lod(playerPos: { x: number; z: number }) {
+    if (Math.hypot(lastX - playerPos.x, lastZ - playerPos.z) < 2) return;
+    lastX = playerPos.x;
+    lastZ = playerPos.z;
     for (const [obj, name] of detail) {
       const b = obj.geometry.boundingSphere!;
-      const range = ['meadow', 'leaf', 'shadow'].includes(name)
+      const range = ['meadow', 'leaf', 'shadow', 'vehicle'].includes(name)
         ? viewRadius
         : gpu
           ? Math.max(63, viewRadius + 28)
-          : 56;
-      obj.visible = Math.hypot(b.center.x - player.x, b.center.z - player.z) < range + b.radius;
+          : 86;
+      obj.visible = Math.hypot(b.center.x - playerPos.x, b.center.z - playerPos.z) < range + b.radius;
     }
   }
   let stream: ReturnType<typeof import('./tiles').createStream> | undefined;
@@ -179,10 +200,22 @@ export async function createWorld(
   let elapsed = 0,
     frames = 0;
   function draw(dt: number, t: number) {
-    const pose = player.camera(dt);
-    camera.position.set(pose.x, pose.y, pose.z);
-    camera.lookAt(player.x, pose.target, player.z);
-    actor.update(player, dt, pose.hide);
+    const focus = study ? viewpoint : player;
+    actor.root.visible = !study;
+    if (study) {
+      const yaw = (azimuth * Math.PI) / 180;
+      camera.position.set(focus.x, groundY(focus.x, focus.z) + 2.18, focus.z);
+      camera.lookAt(
+        focus.x + Math.sin(yaw),
+        camera.position.y + Math.tan((elevation * Math.PI) / 180),
+        focus.z - Math.cos(yaw),
+      );
+    } else {
+      const pose = player.camera(dt);
+      camera.position.set(pose.x, pose.y, pose.z);
+      camera.lookAt(player.x, pose.target, player.z);
+      actor.update(player, dt, pose.hide);
+    }
     if (stream) {
       try {
         if (stream.update()) {
@@ -196,12 +229,12 @@ export async function createWorld(
       }
       if (stream) return false;
     }
-    lod();
+    lod(focus);
     for (const move of flags) move(t);
-    light(player.x, player.z);
+    light(focus.x, focus.z);
     clouds.position.copy(camera.position);
     renderer.render(scene, camera);
-    if (player.speed > 0.15) {
+    if (!study && player.speed > 0.15) {
       elapsed += dt;
       frames++;
       if (elapsed > 2.4) {
@@ -229,6 +262,8 @@ export async function createWorld(
   player.ready();
   return {
     draw,
+    studyView,
+    panStudy,
     change,
     get mode() {
       return stream ? 'Google Maps 3D' : 'Rekonstruksi · Perkiraan';

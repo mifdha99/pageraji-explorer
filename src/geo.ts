@@ -79,7 +79,7 @@ export const homes = area.houses.map((points, id) => {
   });
   return rects.sort((a, b) => a.w * a.d - b.w * b.d)[0];
 });
-export const shop = homes[28],
+export const corner = homes[28],
   schools = [8, 11, 12];
 export const colliders: {
   x: number;
@@ -103,12 +103,43 @@ export function obstacle(x: number, z: number, pad = settings.motion.bodyRadius,
   }
   return false;
 }
+// Soft vegetation only shortens the camera arm. It cannot block movement.
+const leaves: { x: number; z: number; r: number; top: number }[] = [];
+export function shadeVolume(x: number, z: number, r: number, top: number) {
+  if (top > 1.42) leaves.push({ x, z, r, top });
+}
+export function foliageLimit(
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  eye: number,
+  slope: number,
+  max: number,
+) {
+  let limit = max;
+  for (const plant of leaves) {
+    const u = plant.x - x,
+      v = plant.z - z;
+    if (Math.abs(u) > limit + plant.r || Math.abs(v) > limit + plant.r) continue;
+    const forward = u * dx + v * dz,
+      side = u * dz - v * dx;
+    if (forward <= 0 || Math.abs(side) >= plant.r) continue;
+    const entry = forward - Math.sqrt(plant.r ** 2 - side ** 2);
+    const d = Math.max(0.15, entry - 0.15);
+    if (d >= limit || eye + slope * d - height(x + dx * d, z + dz * d) > plant.top + 0.11) continue;
+    // Avoid pulling inside the actor if already amidst foliage.
+    limit = Math.min(limit, Math.max(1.25, d));
+  }
+  return limit;
+}
 export function foundations() {
+  leaves.length = 0;
   colliders.length = 0;
   for (const b of homes) {
     // Reserve the plinth, porch, and roof as solid. Conservative at concave corners.
     solid(b.x, b.z, b.w + 0.4, b.d + 0.44, b.yaw, 7.9);
-    if (b === shop) {
+    if (b === corner) {
       const u = b.d / 2 + 0.66;
       solid(b.x + Math.sin(b.yaw) * u, b.z + Math.cos(b.yaw) * u, 9.8, 1.35, b.yaw, 3.25);
     }

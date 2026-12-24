@@ -48,14 +48,14 @@ function cone(b, c, x, y, z, r1, r2, h) {
 }
 const skin = '#b66c46',
   black = '#161c26',
-  denim = '#243751',
-  blue = '#374e68',
+  denim = '#26333e',
+  blue = '#35434d',
   sole = '#ece3d0',
   hair = '#271f21';
-const saffron = '#ffab1b',
-  amber = '#e98812',
-  pack = '#12535c',
-  canvas = '#207077',
+const saffron = '#c67539',
+  amber = '#a85026',
+  pack = '#303e37',
+  canvas = '#536253',
   leather = '#ae582f';
 oval(hips, denim, 0, 0.018, 0, 0.188, 0.114, 0.137);
 // Jacket, seams, hood and collar.
@@ -84,9 +84,9 @@ for (const s of [-1, 1]) {
 }
 box(head, '#744135', 0, 0.069, -0.161, 0.054, 0.006, 0.008);
 // Soft baseball cap with curved brim and adjustable band.
-oval(head, '#163e46', 0, 0.265, 0.002, 0.169, 0.111, 0.172);
+oval(head, '#25312f', 0, 0.265, 0.002, 0.169, 0.111, 0.172);
 oval(head, pack, 0, 0.247, -0.144, 0.178, 0.021, 0.129).rotation.x = -0.14;
-cone(head, '#20545a', 0, 0.241, 0.004, 0.168, 0.17, 0.054);
+cone(head, '#232e2b', 0, 0.241, 0.004, 0.168, 0.17, 0.054);
 box(head, leather, 0, 0.226, 0.174, 0.089, 0.024, 0.013);
 oval(head, canvas, 0, 0.373, 0.001, 0.017, 0.01, 0.017);
 const bag = joint(chest, 0, 0.251, 0.158);
@@ -141,13 +141,13 @@ for (const s of [-1, 1]) {
   limbs.push({ s, arm, elbow, thigh, shin, foot });
 }
 // Slightly tapered silhouette, fabric seams, smaller skull and hand details.
-head.scale.set(0.78, 0.79, 0.8);
+head.scale.set(0.7, 0.75, 0.73);
 head.position.y = 0.56;
-bag.scale.set(0.94, 0.99, 0.87);
+bag.scale.set(0.9, 0.97, 0.86);
 bag.rotation.x = -0.055;
 for (const { s, arm, elbow, thigh, shin } of limbs) {
-  arm.position.x = s * 0.225;
-  arm.scale.x = 0.9;
+  arm.position.x = s * 0.215;
+  arm.scale.x = 0.874;
   box(arm, amber, 0, -0.134, 0.083, 0.104, 0.047, 0.011, 0.004);
   box(arm, sole, 0, -0.134, 0.09, 0.074, 0.008, 0.006, 0.002);
   for (let j = 0; j < 4; j++) {
@@ -159,6 +159,46 @@ for (const { s, arm, elbow, thigh, shin } of limbs) {
   }
   box(chest, amber, s * 0.164, 0.129, -0.073, 0.018, 0.162, 0.036, 0.004).rotation.z = -s * 0.29;
   box(bag, leather, s * 0.112, -0.02, 0.183, 0.026, 0.131, 0.019, 0.009);
+}
+// Canvas pack webbing and fabric folds, built into the rig.
+for (const s of [-1, 1]) {
+  box(bag, '#282b27', s * 0.111, -0.053, 0.188, 0.021, 0.24, 0.012, 0.002);
+  box(bag, '#998b6b', s * 0.111, -0.041, 0.196, 0.024, 0.008, 0.008, 0.001);
+  box(bag, '#2e342e', s * 0.174, -0.072, 0.122, 0.037, 0.079, 0.025, 0.007);
+  box(bag, '#a79a7f', s * 0.165, -0.031, 0.126, 0.018, 0.021, 0.008, 0.004);
+  box(bag, '#363b32', s * 0.145, 0.031, 0.144, 0.013, 0.269, 0.018, 0.002);
+  box(bag, '#6b6956', s * 0.158, 0.145, 0.146, 0.009, 0.088, 0.009, 0.003);
+}
+for (const { s, elbow, arm, thigh, shin } of limbs) {
+  for (let i = 0; i < 4; i++) {
+    const f = cone(
+      elbow,
+      i % 2 ? '#b36331' : '#bc6937',
+      0,
+      -0.027 - i * 0.041,
+      0,
+      0.081 - i * 0.0035,
+      0.077 - i * 0.0035,
+      0.039,
+    );
+    f.rotation.z = s * 0.083 * cos(3 * i);
+    f.rotation.x = 0.089 * sin(1.7 * i);
+    const ankle = cone(
+      shin,
+      i % 2 ? '#29363f' : '#24333d',
+      0,
+      -0.226 - i * 0.035,
+      0,
+      0.074 - i * 0.0014,
+      0.071 - i * 0.0013,
+      0.031,
+    );
+    ankle.rotation.x = 0.1 * sin(i * 1.9);
+  }
+  const cuff = cone(arm, '#ab5b2d', 0, -0.221, 0, 0.087, 0.08, 0.026);
+  cuff.rotation.z = s * 0.119;
+  box(bag, '#333c32', s * 0.124, -0.197, 0.066, 0.038, 0.049, 0.126, 0.014);
+  box(thigh, '#45505b', s * 0.086, -0.203, 0.023, 0.006, 0.221, 0.012, 0.002);
 }
 const names = ['Root', 'Pelvis', 'Chest', 'Head', 'Rucksack'];
 const joints = [actor, hips, chest, head, bag];

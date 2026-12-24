@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
-    <title>Pageraji · Langkah 3D</title>
+    <title>Pageraji · Simpang 2015 · Langkah 3D</title>
     <meta name="theme-color" content="#101e20" />
     <meta
       name="description"
@@ -105,9 +105,9 @@
         </div>
         <div class="touch">Joystick kiri untuk jalan · Geser kanan untuk melihat</div>
       </div>
-      <a id="streetView" class="streetLink" target="_blank" rel="noopener"
-        >Street View <svg><use href="#i-ext" /></svg
-      ></a>
+      <button id="streetView" class="streetLink compare" disabled>
+        <svg><use href="#i-pin" /></svg>Bandingkan · Juni 2015
+      </button>
     </main>
     <div class="playing" id="hud">
       <div id="dial">
@@ -159,9 +159,10 @@
       <details id="info">
         <summary>Data lokasi dan batas akurasi</summary>
         <p id="accuracy">
-          Rekonstruksi memakai jalan dan 31 tapak bangunan sekitar pin dari OpenStreetMap. Bentuk rumah,
-          tinggi, warna, toko, vegetasi, dan lebar jalan adalah perkiraan. Permukaan fotorealistis Google
-          belum terverifikasi di sini.
+          Rekonstruksi memakai jalan dan 31 tapak bangunan sekitar pin dari OpenStreetMap. Panorama Juni 2015
+          menjadi acuan suasana. Fasad, tinggi, lebar jalan, talud, vegetasi, dan motor adalah perkiraan.
+          Posisi kamera Google berbeda dari simpang OSM. Permukaan fotorealistis Google belum terverifikasi di
+          sini.
         </p>
         <p>
           Pin
@@ -180,11 +181,35 @@
           >Sumber dan lisensi ↗</a
         >
       </details>
-      <a class="streetLink" target="_blank" rel="noopener"
-        >Bandingkan dengan Street View <svg><use href="#i-ext" /></svg
+      <button id="studyMenu" class="streetLink compare" disabled>Bandingkan simpang · Juni 2015</button>
+      <a class="streetLink nearby" target="_blank" rel="noopener"
+        >Street View di dekat karakter <svg><use href="#i-ext" /></svg
       ></a>
       <button class="primary" id="resume">Kembali</button>
     </dialog>
+    <section id="study" hidden aria-label="Perbandingan simpang">
+      <div class="studyBar">
+        <div class="studyTitle">Jl. Gedong Papak <small>Pageraji · Juni 2015</small></div>
+        <div class="switch">
+          <button id="local" aria-pressed="true">Model 3D</button>
+          <button id="original" aria-pressed="false">Street View</button>
+        </div>
+        <a
+          id="googleLink"
+          target="_blank"
+          rel="noopener"
+          aria-label="Buka Juni 2015 di Google Maps"
+          title="Buka di Google Maps"
+        >
+          <svg><use href="#i-ext" /></svg>
+        </a>
+        <button class="round" id="leaveStudy" aria-label="Kembali ke jelajah">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div id="reference" hidden></div>
+      <div id="caption">Geser untuk melihat sekitar · Simpang OSM</div>
+    </section>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

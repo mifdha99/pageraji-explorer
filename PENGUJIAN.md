@@ -1,75 +1,73 @@
-# Verifikasi Pageraji Explorer
+# Pengujian simpang Pageraji · 25 Desember 2026
 
-Pengujian lokal pada 21 Desember 2026, terhadap build produksi Vite dengan Chromium headless 138.0.7204.0 di Linux x86-64 pada host virtual AMD EPYC 9V74. Tidak ada ponsel Android fisik atau GPU fisik terverifikasi dalam pengujian ini. Angka di bawah hanya berlaku untuk mesin dan jalur rendering yang dicatat.
+Pengujian lokal memakai Chromium headless 138.0.7204.0, Linux x86-64, host virtual AMD EPYC 9V74. Perangkat Android fisik dan GPU fisik belum diuji. Semua gambar di [screenshots](screenshots/) diambil saat menjalankan aplikasi. Foto Street View tidak disimpan dalam repositori.
 
-## Hasil pengukuran
+## Kinerja
 
-| Jendela Chromium | Kualitas | Jalur | Diam | Berjalan | Waktu frame p95 saat jalan | Resolusi internal selama jalan |
-| --- | --- | --- | ---: | ---: | ---: | --- |
-| 1366 × 825 | Sedang | Canvas CPU | 43,93 FPS | 24,86 FPS | 48,5 ms | 403 × 243 |
-| 393 × 852, emulasi sentuh | Rendah | Canvas CPU | 58,28 FPS | 28,09 FPS | 42,6 ms | 206 × 447 |
+Hasil berikut berasal dari build produksi dengan perbaikan kamera di dekat tanaman. Mesin uji menjalankan jalur cadangan Canvas CPU karena GPU terdeteksi sebagai emulasi. Pengukuran menggunakan requestAnimationFrame selama sekitar 2,8 detik saat diam dan 4,8 detik saat maju setelah 950 ms pemanasan. P95 adalah waktu yang tidak terlampaui oleh 95% frame.
 
-Pengukuran menghitung callback requestAnimationFrame dengan satu render per frame selama sekitar 2,8 detik saat diam dan 4,8 detik saat berjalan setelah pemanasan 950 ms. Di desktop ada 120 frame selama 4,828 detik berjalan. Di jendela sentuh ada 135 frame selama 4,806 detik. Resolusi internal saat diam masing-masing 1162 × 702 dan 346 × 750. Tangkapan layar saat diam lebih tajam daripada saat bergerak di jalur CPU. Tombol aktif setelah sekitar 3,3 dan 3,4 detik lewat server lokal. Kecepatan unduh publik bisa berbeda.
+| Tampilan dan kualitas | FPS diam | FPS jalan | Frame jalan | Durasi jalan | P95 jalan | Resolusi saat jalan |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Desktop 1366 × 825, Sedang, uji penuh | 23,42 | 12,61 | 61 | 4,839 s | 133,0 ms | 355 × 214 |
+| Desktop, uji ulang 1 | 24,57 | 25,23 | 122 | 4,835 s | 56,6 ms | 355 × 214 |
+| Desktop, uji ulang 2 | 34,08 | 18,30 | 88 | 4,808 s | 103,3 ms | 355 × 214 |
+| Emulasi sentuh 393 × 852, Rendah | 57,95 | 34,84 | 168 | 4,822 s | 45,3 ms | 184 × 399 |
 
-**Target 30 FPS stabil belum tercapai pada dua uji tersebut.** Uji WebGL 2 paksa memakai SwiftShader, kualitas Sedang, 1366 × 825. Aplikasi dapat dimainkan secara fungsional dan langkah bergerak, namun panel mencatat hanya sekitar 2,1 FPS saat bergerak dengan emulasi GPU ini. Inilah alasan rilis memilih Canvas bila mendeteksi SwiftShader. WebGL 2 tetap jalur utama di GPU yang didukung. Uji ulang pada perangkat nyata dengan panel Pengaturan → Tampilkan FPS dan diagnostik. Pengujian perangkat nyata diperlukan untuk menilai performa grafis dan suhu.
+**30 FPS stabil belum terbukti.** Angka bervariasi antarproses. Pengujian pertama bertepatan dengan penyiapan berkas publikasi. Pada iterasi sebelum perbaikan kamera, rerata jalan sempat mencapai 31,46 FPS desktop dan 34,36 FPS sentuh. Pada CPU, resolusi saat diam kembali ke 1162 × 702 dan 346 × 750. Ini menjelaskan perbedaan ketajaman ketika bergerak. Waktu sampai tombol aktif sekitar 4,1 s untuk uji penuh desktop dan 2,8 s untuk sentuh menggunakan server lokal.
 
-## Pemeriksaan dan bukti
+Uji terpisah dengan WebGL 2 paksa pada SwiftShader, Sedang, 1366 × 825, menghasilkan 1,3 FPS pada panel saat maju. Pengujian WebGL dan simulasi API terakhir dilakukan sebelum perubahan batas kamera daun, tanpa perubahan renderer setelahnya. SwiftShader menjalankan operasi GPU dalam perangkat lunak. Angka itu tidak mengukur kemampuan perangkat dengan akselerasi GPU asli.
 
-Hasil akhir menunjukkan **9 dari 9** grup pengujian kode lulus. Enam skenario browser lulus. Proses `tsc --noEmit` dan `vite build` selesai. Tidak ada pengecualian JavaScript tak tertangani yang menghalangi sesi browser akhir.
+## Hasil
 
-| Pemeriksaan | Hasil |
+Build TypeScript dan Vite berhasil. Sebelas kelompok uji kode lulus. Tujuh skenario browser dijalankan dalam rangkaian pengembangan. Jalur desktop, sentuh dan pemeriksaan sudut diulang sesudah koreksi kamera. Tidak ditemukan pengecualian JavaScript yang menghalangi sesi akhir tersebut.
+
+| Pengujian | Hasil dan batas |
 | --- | --- |
-| Pin dan sumber | Pin Google Maps Pageraji, Banyumas sesuai [tautan masukan](https://maps.app.goo.gl/geyBQpmmN2dJGSGz9). Pusat −7.4009092, 109.1586991. Uji arah utara, konversi balik WGS84, persimpangan OSM dan matriks ECEF lulus. Data bangunan visual Google di pin belum terverifikasi. |
-| Skala dan titik awal | Jalan utama di X 7,55 dan Z 5,00, jarak tampil 9,1 m. Gerak tertahan sebelum tanah dan collider siap. Aplikasi memeriksa posisi sebelum mengaktifkan tombol. |
-| Karakter | GLB dimuat oleh GLTFLoader, tinggi sekitar 1,80 m dengan topi. Klip Idle, Walk dan Run disampel pada 60 titik per klip. Batas toleransi pengujian kaki terendah dari −2 cm hingga +8 cm termasuk fase melayang singkat ketika lari. |
-| Gerak | Kamera relatif, orientasi, pengereman, jalan 1,58 m/detik dan lari 4,50 m/detik, tombol panah, W, Shift, gerak mouse dan pengaturan kualitas berfungsi. Reset R dan tombol sentuh mengembalikan 9,1 m. Esc menjeda dan menutup menu. |
-| Tumbukan | Terdapat 371 kotak penghalang termasuk bagian yang tumpang tindih. Cek pusat dan sudut 31 tapak, penghalang tipis, pemendekan kamera, gravitasi dan pemulihan dari NaN, posisi jauh, dan ketinggian ilegal lulus. Seluruh garis tengah jalan dalam lingkaran disampel setiap 0,1 m termasuk gang barat dengan nol sampel terhalang. |
-| Batas | 72 arah setiap 5°, campuran lurus dan diagonal, jalan dan lari, tetap ≤100 m dengan toleransi hitung 10⁻⁹ m. Uji mengikuti jalur utara dan selatan sampai batas. Uji browser menahan Shift+W ke utara hingga muncul “Batas area eksplorasi”, dilanjutkan 3,2 detik dan jarak tetap tampil 100,0 m. |
-| Multisentuh | Dua kontak simultan lewat Chromium mengubah arah dari 7,2° ke 50,5° ketika kecepatan masih 1,58 m/detik. Tombol lari mencapai 4,50 m/detik pada jalan kosong. Uji lanskap 852 × 393 memeriksa tumpang tindih minimap, joystick, lari, reset, dan atribusi. |
-| Jaringan | Putusnya unduhan GLB menampilkan Coba lagi. Setelah koneksi simulasi dikembalikan, aplikasi dapat dimulai. Hilangnya tekstur genteng menampilkan peringatan dan material cadangan. |
-| Layanan peta | Uji konfigurasi tanpa key, tinggi belum disurvei, tanpa WebGL, offline, kuota dan waktu tunggu. Pada build uji terpisah, Playwright mencegat satu permintaan root sebelum keluar dan mengembalikan 403 tiruan. Pesan penolakan kunci dan mode rekonstruksi muncul. Build publik tidak meminta tile Google. Tidak ada pengujian streaming berbayar atau verifikasi atribusi dinamis dengan data Google aktual. |
+| Identitas lokasi | Tautan rujukan dibuka di Google Maps. Label Jl. Gedong Papak dan Jun 2015 terlihat saat meninjau arah barat, utara, timur dan selatan. ID panorama dan parameter arah pada sematan cocok dengan rujukan. Pusat 100 m tetap pada pin awal. |
+| Model lokasi | 31 tapak OSM di ekstrak, 23 pusat tapak di dalam lingkaran. Jalur berjalan mengikuti garis tengah OSM. Penampilan halaman rumah, kendaraan dan vegetasi adalah pendekatan artistik. Fotorealisme Google 3D belum terverifikasi. |
+| Awal dan langkah | Titik awal aman di gang barat, jarak 5,3 m. Karakter 1,787 m. Idle, Walk dan Run dimuat dan telapak diperiksa selama animasi. Jalan 1,58 m/s dan lari 4,50 m/s, perputaran, rem, gravitasi serta pemulihan diuji. |
+| Tumbukan | 295 volume penghalang, nol sampel garis tengah terhalang pada interval 0,1 m. Ada pengujian khusus tembok tipis, tapak, dan pemendekan kamera di depan tanaman. Daun dan dahan tidak memiliki tumbukan per helai. |
+| Kamera dan pembanding | Mouse, zoom, jeda, pengaturan, kembali ke awal dan putaran model dari simpang berfungsi. Memasuki dan keluar dari pembanding menjaga posisi karakter. Sematan diotomasi dengan respons tiruan untuk memeriksa URL dan siklus iframe, tanpa menyalin citra. |
+| Batas | Pengujian unit mencakup 72 arah, diagonal, jalan dan lari. Rute tengah ke utara, selatan, dan barat mencapai batas. Uji browser lari ke barat berhenti di 100,0 m dengan pesan “Batas area eksplorasi”. |
+| Sentuh | Joystick dan geser kamera serentak mengubah sudut kamera dari 279,8° ke 323,1° ketika kecepatan 1,58 m/s. Lari, reset dan pemeriksaan tumpang tindih kontrol utama di 852 × 393 lulus. |
+| Kegagalan | Pemutusan unduhan GLB memunculkan Coba lagi dan berhasil pulih sesudah akses kembali. Tekstur genteng yang gagal memberi peringatan. Penolakan HTTP 403 tiruan dari layanan tile menampilkan pesan dan mengaktifkan rekonstruksi. Konfigurasi kosong, layanan belum siap serta kuota diperiksa dengan uji kode. Tidak menggunakan key aktif. |
 
-Saat iterasi pengujian, koreksi dilakukan pada orientasi kamera ketika melintasi arah selatan, rotasi telapak kaki saat idle, penanganan geometri cadangan, klasifikasi 403 dan pemilihan ukuran buffer CPU. Kecepatan lari diuji pada jalur kosong setelah reset karena kemajuan saat membentur objek dapat lebih rendah.
+## Mengulang uji
 
-## Tangkapan layar aktual
-
-- [Halaman awal WebGL](screenshots/webgl-awal.jpg) dan [karakter di jalan](screenshots/webgl-jalan.jpg).
-- [Halaman awal sentuh](screenshots/touch-awal.jpg), [joystick potret](screenshots/touch-jalan.jpg) dan [lanskap setelah reset](screenshots/touch-lanskap.jpg).
-- [Batas utara 100,0 m](screenshots/desktop-batas.jpg).
-
-## Menjalankan ulang
-
-Gunakan Node.js dan npm sesuai README. Setelah `npm ci`, jalankan perintah berikut. Bila Chromium telah tersedia, atur `CHROME_PATH` ke executable atau gunakan instalasi bawaan Playwright.
+Gunakan Node.js dan npm sesuai [README](README.md). Pasang Chromium uji dan bangun aplikasi.
 
 ```sh
+npm ci
+npx playwright install chromium
 npm test
 npm run build
-npx playwright install chromium
 python3 -m http.server 8384 --bind 127.0.0.1 --directory docs
 ```
 
-Dari terminal lain jalankan
+Dari terminal kedua pada direktori proyek, jalankan perintah berikut.
 
 ```sh
-npm run browser -- desktop
-npm run browser -- touch
-npm run browser -- network
-npm run browser -- texture
+node tests/browser.mjs study
+node tests/browser.mjs desktop
+node tests/browser.mjs touch
+node tests/browser.mjs network
+node tests/browser.mjs texture
 ```
 
-Untuk pengujian khusus, buat output sementara di luar repo. Gunakan nilai contoh tiruan di bawah hanya pada server tes lokal. Skenario invalid menggunakan intersepsi sehingga tidak memerlukan kunci asli.
+Untuk menyimpan bukti, setel variabel lingkungan SHOTS ke direktori tujuan. CHROME_PATH dapat diisi dengan path Chromium uji. PERF_ONLY=1 mempersingkat pengujian desktop hingga selesai pengukuran jalan. Uji layanan memakai respons HTTP buatan dari Playwright. Jangan gunakan kredensial produksi dalam tes.
 
 ```sh
-VITE_FORCE_GL=1 npx vite build --outDir ../test-build/gpu
-VITE_MAP_SOURCE=google VITE_MAP_TILES_KEY=test-placeholder VITE_SURFACE_VERIFIED=true VITE_SURVEY_WGS84_M=1 npx vite build --outDir ../test-build/invalid
-python3 -m http.server 8385 --bind 127.0.0.1 --directory ../test-build
+VITE_FORCE_GL=1 npx vite build --outDir .uji/gpu
+VITE_MAP_SOURCE=google VITE_MAP_TILES_KEY=test-placeholder VITE_SURFACE_VERIFIED=true VITE_SURVEY_WGS84_M=1 npx vite build --outDir .uji/invalid
+python3 -m http.server 8385 --bind 127.0.0.1 --directory .uji
 ```
 
-Jalankan dua skenario di terminal lain
+Dari terminal lain di shell POSIX jalankan
 
 ```sh
-APP_URL=http://127.0.0.1:8385/invalid/ npm run browser -- invalid
-APP_URL=http://127.0.0.1:8385/gpu/ npm run browser -- webgl
+APP_URL=http://127.0.0.1:8385/gpu/ node tests/browser.mjs webgl
+APP_URL=http://127.0.0.1:8385/invalid/ node tests/browser.mjs invalid
 ```
 
-Perintah variabel di atas memakai shell POSIX. Atur `SHOTS` ke direktori kosong saat menjalankan pengujian untuk menyimpan JPEG. Jalankan langsung tanpa pengalihan bila ingin mengamati status keluar setiap skenario.
+Data ketinggian dan penanda verifikasi di blok uji adalah nilai simulasi yang tidak boleh diterbitkan.
+

@@ -1,358 +1,333 @@
-import { mainX, westZ, obstacle, roadDistance, dist } from './geo';
-import { root, Plot, rnd, sample, cos, sin, pi, tau, shade, canvasMap, material } from './kit.js';
-const greens = ['#679843', '#86a83f', '#427846', '#538747', '#799639', '#3e7654', '#679e46'];
-const vines = ['#82ae40', '#8ab447', '#6c963b', '#4e914c', '#609741', '#8aa937'];
-const whites = ['#f9ecbe', '#ffe8ef', '#f56564', '#ffb342', '#f5925e', '#fe598d'];
-function leaves() {
-  const map = canvasMap(512, 512, (c, w, h) => {
-    function twig(x, y, dir, l, n) {
-      const X = x + cos(dir) * l,
-        Y = y + sin(dir) * l;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(X, Y);
-      c.strokeStyle = '#7e743b';
-      c.lineWidth = n * 1.65;
-      c.stroke();
-      if (n === 1) {
-        for (let i = 0; i < 11; i++) {
-          const f = i / 10;
-          c.save();
-          c.translate(x + (X - x) * f, y + (Y - y) * f);
-          c.rotate(dir + (i % 2 === 0 ? -1 : 1) * rnd(0.36, 1.46));
-          const a = rnd(18, 42);
-          c.beginPath();
-          c.moveTo(0, 0);
-          c.quadraticCurveTo(a * 0.25, a * 0.6, a, 0);
-          c.quadraticCurveTo(a * 0.48, -a * 0.57, 0, 0);
-          c.fillStyle = sample(['#effbd2', '#efff9e', '#bacd8d', '#bbc989', '#ffffff', '#9cba9c']);
-          c.fill();
-          c.restore();
-        }
-      } else
-        for (let j = 0; j < 4; j++) {
-          const t = 0.29 + 0.23 * j;
-          twig(
-            x + t * (X - x),
-            y + t * (Y - y),
-            dir + rnd(0.22, 1.07) * (j % 2 ? -1 : 1),
-            l * rnd(0.64, 0.82),
-            n - 1,
-          );
-        }
-    }
-    for (let i = 0; i < 9; i++) twig(256, 350, (i / 9) * 4.92 + 2.29, 120, 3);
-  });
-  material('foliage', { map, alphaTest: 0.46 });
-  const palm = canvasMap(256, 1024, (c) => {
-    for (let i = 0; i < 64; i++)
-      for (let s of [-1, 1]) {
-        const y = i * 15.4 + 19,
-          x = (0.4 + 0.6 * sin((i * pi) / 64)) * rnd(94, 127) * s;
-        c.fillStyle = sample(['#f3ffd6', '#dfefaf', '#acd193', '#f6fbb7', '#ccdf9a']);
-        c.beginPath();
-        c.moveTo(128, y);
-        c.quadraticCurveTo(128 + x * 0.64, y - 23, 128 + x, y - 99);
-        c.quadraticCurveTo(128 + x * 0.77, y - 14, 128, y + 25);
-        c.fill();
-      }
-    c.fillStyle = '#e7db80';
-    c.fillRect(125, 0, 6, 1024);
-  });
-  material('fronds', { map: palm, alphaTest: 0.46 });
-  const grass = canvasMap(128, 128, (c) => {
-    for (let j = 0; j < 80; j++) {
-      const x = rnd(22, 106),
-        h = rnd(22, 114);
-      c.fillStyle = sample(['#d2d897', '#fafdb4', '#e4f3a3', '#b3c389', '#abb975']);
-      c.beginPath();
-      c.moveTo(x, 128);
-      c.quadraticCurveTo(x + rnd(-7, 7), 90, x + rnd(-31, 31), 127 - h);
-      c.lineTo(x + rnd(2, 5), 128);
-      c.fill();
-    }
-  });
-  material('meadow', { map: grass, alphaTest: 0.5 });
+import { mainX, westZ, obstacle, shadeVolume, roadDistance, dist } from './geo';
+import { root, Plot, rnd, sample, cos, sin, pi, tau, shade } from './kit.js';
+// Each cluster uses a different part of one alpha atlas. Planes stay fixed in
+// world space. Folded wings and staggered depth prevent rotation with the camera.
+function sprig(x, y, z, w, h, angle, lean, cell, tint, fold = 0, tex = 'foliage') {
+  const p = new Plot(x, z, angle),
+    a = (cell % 2) * 0.5,
+    b = cell < 2 ? 0.5 : 0,
+    low = shade(tint, cell === 0 ? 0.76 : 0.48),
+    hi = shade(tint, 1.19);
+  const count = fold ? 2 : 1;
+  for (let j = 0; j < count; j++) {
+    const left = j / count,
+      right = (j + 1) / count;
+    const pt = (t, k) => [(t - 0.5) * w, y + k * h, fold * (1 - Math.abs(2 * t - 1)) + k * lean];
+    const u = a + 0.006 + 0.488 * left,
+      v = a + 0.006 + 0.488 * right;
+    p.face(pt(left, 0), pt(right, 0), pt(right, 1), pt(left, 1), [low, low, hi, hi], tex, null, [
+      [u, b + 0.006],
+      [v, b + 0.006],
+      [v, b + 0.494],
+      [u, b + 0.494],
+    ]);
+  }
 }
-function leafCard(x, y, z, w, h, yaw, tilt, c, key = 'foliage') {
-  const dx = cos(yaw) * w * 0.5,
-    dz = -sin(yaw) * w * 0.5,
-    rx = sin(yaw) * sin(tilt) * h,
-    rz = cos(yaw) * sin(tilt) * h;
-  const Y = y + cos(tilt) * h,
-    low = shade(c, 0.71),
-    top = shade(c, 1.28);
-  root.face(
-    [x - dx, y, z - dz],
-    [x + dx, y, z + dz],
-    [x + dx + rx, Y, z + dz + rz],
-    [x - dx + rx, Y, z - dz + rz],
-    [low, low, top, top],
-    key,
-  );
-}
-function cluster(x, y, z, r, c, num = 9) {
-  root.bulb(x, y, z, r * 0.36, r * 0.285, r * 0.36, shade(c, 0.58), 'leaf', 0.23);
-  for (let i = 0; i < num; i++) {
-    const a = (tau * i) / num + rnd(-0.1, 0.1),
-      s = rnd(1.05, 1.48) * r;
-    leafCard(
-      x + sin(a) * r * 0.27,
-      y - 0.56 * r + rnd(-0.18, 0.3) * r,
-      z + cos(a) * r * 0.27,
-      s,
-      s,
+function bush(x, z, h, red = false, base = 0) {
+  const angle = rnd(0, pi),
+    w = h * rnd(1.09, 1.49);
+  shadeVolume(x, z, 0.334 * w, base + h);
+  const color = red
+    ? [1.17, 1.11, 1.23]
+    : sample([
+        [0.83, 0.88, 0.96],
+        [0.77, 0.86, 1.17],
+        [1, 0.97, 0.91],
+        [0.82, 0.91, 1.03],
+      ]);
+  for (let j = 0; j < 2; j++) {
+    const a = angle + (j * pi) / 2;
+    sprig(
+      x,
+      base - 0.056,
+      z,
+      w,
+      h,
       a,
-      rnd(-0.56, 0.94),
-      shade(c, rnd(0.93, 1.38)),
+      rnd(-0.26, 0.26) * h,
+      red ? 2 : 3,
+      shade(color, 0.8),
+      h > 0.95 ? 0.15 * h : 0,
     );
   }
 }
-function tree(x, z, h, detail = true) {
-  const trunk = sample(['#806146', '#645341', '#5a4c3d', '#8c7255']),
-    bark = [0.75, 0.68, 0.54];
-  const X = x + rnd(-0.9, 0.9),
-    Z = z + rnd(-0.9, 0.9),
-    Y = h * 0.46,
-    R = h * 0.021;
-  root.rod([x, -0.1, z], [X, Y, Z], R, R * 0.65, bark, 7, 'palm', Y / 2.8);
-  if (detail) {
-    root.ao(x, z, h * 0.76, h * 0.77);
-    root.block(x, z, R * 1.8, R * 1.8, Y);
+function banana(x, z, h) {
+  shadeVolume(x, z, h * 0.524, h);
+  const a = rnd(0, pi);
+  for (let k = 0; k < 2; k++) {
+    const yaw = a + (k * pi) / 2;
+    const w = h * rnd(0.81, 1.13);
+    sprig(x, 0, z, w, h * rnd(0.91, 1.06), yaw, rnd(-0.094, 0.094) * h, 1, [1.1, 1.12, 0.97], 0.05 * h);
   }
-  const color = sample(greens),
-    count = detail ? 6 : 3;
+  root.rod([x, 0, z], [x + 0.07, 1.19, z], 0.125, 0.076, '#a59856', 6, 'palm');
+  root.ao(x, z, h * 0.77, h * 0.82);
+  root.block(x, z, 0.21, 0.21, 1.6);
+}
+function tree(x, z, h, detail = true) {
+  const X = x + rnd(-0.56, 0.56),
+    Z = z + rnd(-0.6, 0.62),
+    Y = h * rnd(0.34, 0.458),
+    r = h * rnd(0.017, 0.027);
+  const tone = sample([
+    [1.25, 1.18, 1.28],
+    [1.38, 1.29, 0.94],
+    [1.3, 1.44, 1.66],
+    [1.15, 1.24, 1.19],
+  ]);
+  root.rod([x, -0.05, z], [X, Y, Z], r, r * 0.64, [0.8, 0.747, 0.71], 7, 'palm', Y / 2.6);
+  if (detail) {
+    root.block(x, z, r * 1.87, r * 1.87, Y);
+    root.ao(x, z, 4.5, 4.5);
+    if (dist(x, z) < 32)
+      for (let j = 0; j < 5; j++) {
+        root.rod(
+          [x + sin(j * 2.4) * r * 2.84, 0.014, z + cos(j * 2.4) * r * 2.84],
+          [x, r * 3.8, z],
+          0.026,
+          0.121,
+          '#574b35',
+          5,
+        );
+      }
+  }
+  const count = detail ? 5 : 3;
+  const sunny = rnd() > 0.41,
+    tint = sunny ? [0.587, 0.61, 0.6] : [0.861, 0.828, 0.786];
   for (let i = 0; i < count; i++) {
     const a = i * 2.4,
-      rr = h * (i ? rnd(0.15, 0.299) : 0.02),
-      th = i ? rnd(0.59, 0.86) * h : h * 0.91;
+      rr = h * (i ? rnd(0.13, 0.269) : 0.02),
+      th = h * (i ? rnd(0.53, 0.74) : 0.84);
     const ex = X + rr * sin(a),
       ez = Z + rr * cos(a),
-      r = h * rnd(0.201, 0.274);
-    root.rod([X, Y - 0.12, Z], [ex, th, ez], R * 0.6, R * 0.11, trunk, 5);
-    if (detail) cluster(ex, th, ez, r, shade(color, rnd(0.8, 1.13)), i === 0 ? 11 : 7);
-    else root.bulb(ex, th, ez, r * 1.5, r, r * 1.5, color, 'leaf', 0.23);
+      size = h * rnd(0.365, 0.514);
+    const k = 0.52 + 0.2 * sin(i * 7.91 + x),
+      forkY = Y * k,
+      midY = forkY + (th - forkY) * 0.69;
+    const fork = [x + (X - x) * k, forkY, z + (Z - z) * k];
+    const elbow = [
+      X + (ex - X) * 0.68 + 0.422 * sin(x + i * 4.811),
+      midY,
+      Z + (ez - Z) * 0.59 + 0.3 * cos(z + i),
+    ];
+    const bark = [0.746, 0.648, 0.568];
+    if (detail && dist(x, z) < 55) {
+      root.rod(fork, elbow, r * 0.706, r * 0.39, bark, 6, 'palm', 1.56);
+      root.rod(elbow, [ex, th, ez], r * 0.39, r * 0.085, bark, 5, 'palm');
+      if (i % 2 === 1) {
+        const twig = [elbow[0] + 0.86 * cos(a), midY + 1.07, elbow[2] - 0.62 * sin(a)];
+        root.rod(elbow, twig, r * 0.25, 0.023, bark, 4, 'palm');
+        sprig(
+          twig[0],
+          twig[1] - 0.77,
+          twig[2],
+          size * 0.6,
+          size * 0.57,
+          a + 1.78,
+          0.24,
+          3,
+          [0.47, 0.5, 0.49],
+          0,
+          'fronds',
+        );
+      }
+    } else root.rod([X, Y - 0.12, Z], [ex, th, ez], r * 0.61, r * 0.115, bark, 4, 'palm');
+    const n = 2;
+    for (let j = 0; j < n; j++) {
+      const b = a + (j * pi) / n,
+        spread = size * rnd(-0.18, 0.2);
+      const newCrown = sunny || i === 0;
+      sprig(
+        ex + spread * sin(b),
+        th - 0.31 * size,
+        ez + spread * cos(b),
+        size * (detail ? 1.04 : 1.5),
+        size * rnd(0.83, 1.22),
+        b,
+        rnd(-0.38, 0.38) * size,
+        newCrown ? (i % 2 ? 1 : 3) : 0,
+        newCrown ? shade(tint, rnd(0.71, 1.11)) : shade(tone, 0.774),
+        0,
+        newCrown ? 'fronds' : 'foliage',
+      );
+    }
   }
 }
-function palm(x, z, h, banana = false) {
+function palm(x, z, h) {
   const dx = rnd(-0.13, 0.13) * h,
     dz = rnd(-0.11, 0.11) * h,
     X = x + dx,
     Z = z + dz;
-  const level = banana ? 0.11 : 0.165;
-  if (!banana) root.block(x, z, 0.33, 0.33, h);
-  root.rod(
-    [x, -0.03, z],
-    [x + dx * 0.67, h * 0.56, z + dz * 0.67],
-    level * 1.3,
-    level,
-    banana ? '#847833' : '#c5af91',
-    9,
-    'palm',
-    h * 0.28,
-  );
-  root.rod(
-    [x + dx * 0.67, h * 0.56, z + dz * 0.67],
-    [X, h, Z],
-    level,
-    level * 0.68,
-    banana ? '#a6a448' : '#c4c0ac',
-    9,
-    'palm',
-    h * 0.22,
-  );
-  const len = banana ? 2.32 : Math.max(2.69, 0.355 * h);
-  for (let i = 0; i < (banana ? 10 : 16); i++) {
-    const a = i * 2.39 + rnd(-0.22, 0.22),
-      l = len * rnd(0.69, 1.17),
-      spread = rnd(0.72, 1.11);
-    const start = rnd(0.46, 1.32),
-      drop = i < 3 ? 0.48 : rnd(0.77, 1.82);
-    const p = new Plot(X, Z, a),
-      c = shade(
-        sample(
-          banana
-            ? ['#93ba42', '#739d34', '#b6c633', '#4f902d']
-            : ['#75973d', '#589342', '#9fb342', '#5d8844', '#4f7940'],
-        ),
-        i < 3 ? 1.25 : 0.97,
-      );
-    const n = banana ? 6 : 5;
-    let A, B;
-    for (let j = 0; j <= n; j++) {
-      const t = j / n,
-        W = l * (banana ? 0.173 : 0.174) * (0.043 + 0.92 * Math.pow(sin(pi * t), 0.61));
-      const y = h + l * (start * t - drop * t * t),
-        z = t * l * spread;
-      const a = [-W, y - W * 0.23, z],
-        b = [W, y + W * 0.1, z];
-      if (j > 0) {
-        const bot = shade(c, 0.66 + 0.5 * t);
-        p.face(A, B, b, a, [bot, bot, c, c], banana ? 'leaf' : 'fronds', null, [
-          [0, (j - 1) / n],
-          [1, (j - 1) / n],
-          [1, t],
-          [0, t],
-        ]);
-        if (i < 8 || banana)
-          p.rod(
-            [0, (A[1] + B[1]) / 2, A[2]],
-            [0, y, z],
-            0.024 * (1 - t) + 0.009,
-            0.018 * (1 - t) + 0.006,
-            banana ? '#b3c957' : '#abb354',
-            3,
-          );
-      }
-      A = a;
-      B = b;
-    }
+  root.block(x, z, 0.33, 0.33, h);
+  const mid = [x + dx * 0.62, h * 0.56, z + dz * 0.62];
+  root.rod([x, -0.03, z], mid, 0.22, 0.16, '#d9cbbc', 8, 'palm', h * 0.28);
+  root.rod(mid, [X, h, Z], 0.16, 0.121, '#c1b7ae', 8, 'palm', h * 0.23);
+  const span = Math.min(8.75, h * 0.79);
+  for (let j = 0; j < 3; j++) {
+    const a = (pi * j) / 3;
+    sprig(X, h - span * 0.49, Z, span, span * 0.91, a, 0, 0, [0.76, 0.861, 0.795], 0, 'fronds');
   }
-  if (!banana)
-    for (let i = 0; i < 5; i++)
-      root.bulb(
-        X + 0.17 * sin(i * 2),
-        h - rnd(0.08, 0.41),
-        Z + 0.17 * cos(i * 2),
-        0.135,
-        0.163,
-        0.13,
-        '#87932f',
-      );
-}
-function bush(x, z, r, flower = false) {
-  const c = sample(vines);
-  cluster(x, r * 0.54, z, r * 0.97, c, 5);
-  if (flower) {
-    const color = sample(whites);
-    for (let j = 0; j < 10; j++) {
-      const a = j * 2.4;
-      root.bulb(x + cos(a) * r * 0.77, r * rnd(0.87, 1.39), z + sin(a) * r * 0.8, 0.079, 0.066, 0.068, color);
-    }
-  }
-}
-function planter(x, z, r) {
-  root.rod([x, 0.015, z], [x, r * 1.35, z], r * 0.67, r, '#a35432', 9);
-  root.rod([x, r * 1.18, z], [x, r * 1.4, z], r * 1.13, r * 1.14, '#c77b48', 9);
-  root.ao(x, z, r * 4, r * 4);
-  for (let i = 0; i < 15; i++) {
-    const p = new Plot(x, z, i * 2.398),
-      w = r * rnd(0.1, 0.37),
-      H = (rnd(1.8, 3.42) + 1.4) * r,
-      D = rnd(0.3, 1.72) * r;
-    const c = sample(['#4f823d', '#74963b', '#9db849']);
-    p.face(
-      [0, 1.26 * r, 0],
-      [w, H * 0.76, D * 0.5],
-      [0, H, D],
-      [-w, H * 0.74, D * 0.5],
-      ['#2b4929', c, '#c1cc53', c],
-      'leaf',
-    );
-  }
+  for (let j = 0; j < 4; j++)
+    root.bulb(X + sin(j * 2) * 0.17, h - 0.26, Z + cos(j * 2) * 0.15, 0.14, 0.185, 0.14, '#677142');
 }
 export function gardens() {
-  leaves();
-  const ok = (x, z, r = 1) =>
-    roadDistance(x, z) > r &&
-    !obstacle(x, z, Math.min(0.97, r)) &&
-    !(x < 4 && x > -13 && z < 4 && z > -16) &&
-    !(x < -17 && x > -51 && z < westZ(x) && z > -22);
-  // Focal vegetation is placed separately to keep sight lines open.
+  const ok = (x, z, r = 1) => roadDistance(x, z) > r && !obstacle(x, z, Math.min(0.97, r));
+  const plant = (x, z, h, fn) => {
+    if (ok(x, z, 0.39)) fn(x, z, h);
+  };
+  // Principal silhouette looking into the western lane. Red ti plants below
+  // taller bananas on the left, open view towards the raised porch on the right.
   for (const [x, z, h] of [
-    [-12, -8, 12],
-    [-18, -22, 14],
-    [-9, -23, 13],
-    [1, -24, 13],
-    [14, -18, 11],
-    [19, -2, 12],
+    [-7.86, -0.82, 10.3],
+    [-0.45, 4.82, 9.54],
+    [10.15, 2.29, 9.42],
+    [16, 0.65, 10.9],
+    [-41.54, -13.58, 9.67],
+    [-45, -6.95, 11.6],
+    [-11.8, -7.53, 8.42],
+    [-9.21, -8.12, 6.43],
+    [0.82, -9.26, 7.61],
+    [-17.61, -2.71, 9.95],
+    [-19, -11.03, 8.65],
+    [-26, -8.34 - 3.42, 9.7],
+    [-35, 1.2, 8.2],
+    [14.2, -6.8, 8.6],
+    [14.56, 1.6, 9.14],
+    [12.14, 8.74, 8.25],
+    [14.66, -19, 11],
+    [1.6, -28.74, 11.6],
+    [4, -25.27, 9.1],
+    [-7.45, 9.21, 10],
+    [-16.77, 20, 9.55],
+    [29.4, 2.9, 12],
+    [4, 15, 7.62],
+    [-52, -9, 11],
+  ])
+    plant(x, z, h, tree);
+  for (const [x, z, h] of [
+    [-2.62, 6.9, 12.45],
+    [-10.5, -9, 12.45],
+    [-17.2, -22.15, 11.5],
+    [3.05, -15.61, 13.16],
+    [2.68, -19.35, 10.84],
+    [17, -7, 13],
+    [19, 1, 10.4],
+    [-24, -16, 13],
+    [-28, 3, 12],
+    [-0.28, 12, 9.8],
+    [11, 12, 14.1],
+    [-1.52, -24.36, 12],
     [-27, -19, 13],
-    [-32, 3, 12],
-    [-1.6, 12, 9],
-    [11, 8, 14],
-    [28, -58, 15],
-    [-46, -18, 12],
+    [-23, -4.2, 10.7],
   ])
-    if (roadDistance(x, z) > 0.9 && !obstacle(x, z)) palm(x, z, h);
+    plant(x, z, h, palm);
   for (const [x, z, h] of [
-    [-9.8, 4, 10],
-    [13, -6, 10],
-    [16, -23, 11],
-    [-16, -1.9, 8],
-    [3.4, -30, 13],
-    [10.8, 11, 10],
-    [-24, -18, 8],
-    [-26, 20, 11],
-    [17, -43, 9],
-    [-47, -16, 9],
+    [2.63, 0.75, 4.27],
+    [0.32, 0.49, 4.27],
+    [3.58, 3.31, 4.6],
+    [-2, 1.17, 4.89],
+    [-4.85, 0.23, 3.87],
+    [-0.55, 2.69, 4.37],
+    [3.96, -9.95, 3.88],
+    [1.53, -17, 4.25],
+    [14.29, 2.54, 3.9],
+    [12.06, -12.15, 4.1],
+    [-13, -1.46, 4.18],
+    [-21, 1, 4.5],
+    [1, -25.22, 4.41],
   ])
-    if (roadDistance(x, z) > 0.9 && !obstacle(x, z)) tree(x, z, h);
-  for (let i = 0; i < 140; i++) {
-    const x = rnd(-125, 62),
-      z = rnd(-125, 125);
-    if (!ok(x, z, 4) || dist(x, z) < 24) continue;
-    if (i % 3 === 0) palm(x, z, rnd(8, 16));
-    else tree(x, z, rnd(6, 14), dist(x, z) < 102);
+    plant(x, z, h, banana);
+  for (let i = -12; i < 4.39; i += 0.87) {
+    bush(i, westZ(i) + rnd(2.44, 2.89), rnd(0.97, 1.68), false, 0.31);
+    if (i > -5) bush(i, westZ(i) + rnd(3.49, 3.87), rnd(1.64, 2.51));
   }
-  for (let i = 0; i < 78; i++) {
+  for (const x of [4.11, 3.29, 1.79, 0.54, -0.87, -5.74, -10, -10.69])
+    bush(x, westZ(x) + 2.13, rnd(0.79, 1.34), true, 0.26);
+  for (let i = -14; i < 5; i += 0.83) {
+    if (i < -3.4 || i > 1.34) bush(i, westZ(i) - rnd(3.16, 3.82), rnd(0.56, 1.68), false, 0.12);
+    bush(i, westZ(i) - rnd(2.07, 2.62), rnd(0.25, 0.78));
+  }
+  for (let z = -26; z < 30; z += 1.07) {
+    if (z < -0.78 || z > 3.32) bush(mainX(z) + rnd(3.12, 3.91), z, rnd(1.21, 1.85), false);
+    if (z < -6.3 || z > -0.12) bush(mainX(z) - rnd(3.47, 4.26), z, rnd(1.56, 2.29), z > 0 && z < 2, 0.13);
+  }
+  for (let i = 0; i < 176; i++) {
+    const x = rnd(-124, 61),
+      z = rnd(-123, 124);
+    if (!ok(x, z, 3.4) || dist(x, z) < 22) continue;
+    if (i % 4 === 0) palm(x, z, rnd(8, 15));
+    else tree(x, z, rnd(7, 14), dist(x, z) < 78);
+  }
+  for (let i = 0; i < 82; i++) {
     const a = i * 2.4,
-      r = rnd(109, 144);
+      r = rnd(113, 144);
     tree(sin(a) * r, cos(a) * r, rnd(10, 19), false);
   }
-  for (let i = -109; i <= 109; i += 2) {
+  for (const m of [false, true])
+    for (let k = -107; k < (m ? 109 : -16); k += 1.56)
+      for (const s of [-1, 1]) {
+        if (m && Math.abs(k) < 22) continue;
+        const x = m ? mainX(k) + s * rnd(3.44, 6.37) : k;
+        const z = m ? k : westZ(k) + s * rnd(2.43, 5.41);
+        if (!ok(x, z, 0.74)) continue;
+        const u = rnd();
+        if (u < 0.113) tree(x, z, rnd(6.5, 11.81));
+        else if (u < 0.158) palm(x, z, rnd(7, 14));
+        else if (u < 0.266) banana(x, z, rnd(2.9, 4.76));
+        else if (u < 0.88) bush(x, z, rnd(0.77, 1.87), u < 0.321);
+      }
+  for (let i = -76; i < -38; i += 4.6)
     for (const side of [-1, 1]) {
-      const x = mainX(i) + side * rnd(3.51, 6.74);
-      if (!ok(x, i, 1.18) || dist(x, i) < 12) continue;
-      const u = rnd();
-      if (u < 0.088) tree(x, i, rnd(5.8, 11.5));
-      else if (u < 0.168) palm(x, i, rnd(7, 13));
-      else if (u < 0.345) palm(x, i, rnd(2.43, 4.14), true);
-      else if (u < 0.86) bush(x, i, rnd(0.51, 1.4), rnd() < 0.29);
+      const z = westZ(i) + side * 3.05;
+      if (ok(i, z, 0.51)) tree(i, z, 8.32 + 1.72 * cos(i), false);
+      bush(i, westZ(i) + side * 2.71, 1.93);
+    }
+  for (const [x, z] of [
+    [2.33, -7.72],
+    [4.22, -6.89],
+    [-12, -8.37],
+    [2.6, 1.19],
+    [-3.1, 1.8],
+  ]) {
+    bush(x, z, 1.03);
+    bush(x + 0.37, z + 0.38, 0.77);
+  }
+  // Groundcover softens the gravel / grass join.
+  for (let i = 0; i < 83; i++) {
+    const x = 5 - i * 0.365;
+    for (const s of [-1, 1]) {
+      const z = westZ(x) + s * (1.702 + 0.185 * sin(i * 4.251 + s));
+      sprig(
+        x,
+        -0.016,
+        z,
+        0.384 + 0.13 * cos(i * 5),
+        0.168 + 0.08 * sin(i * 2),
+        pi * (0.4 + 0.354 * cos(i * 7.6 + s)),
+        0.015,
+        2,
+        [0.48, 0.53, 0.45],
+        0,
+        'meadow',
+      );
     }
   }
-  for (let i = -104; i < -10; i += 2.6) {
-    const z = westZ(i) + sample([1, -1]) * rnd(2.55, 5.7);
-    if (!ok(i, z)) continue;
-    if (rnd() < 0.28) tree(i, z, rnd(6, 10));
-    else if (rnd() < 0.47) palm(i, z, rnd(2, 3.75), true);
-    else bush(i, z, rnd(0.6, 1.1));
-  }
-  for (let i = -27; i < 9; i += 1.29) {
-    if (i > 3 && i < 7) continue;
-    const x = mainX(i) + rnd(3.35, 4.18);
-    bush(x, i, rnd(0.79, 1.74), rnd() < 0.32);
-  }
-  for (const [x, z, h] of [
-    [12, -12, 3.3],
-    [11.5, -13.6, 3.8],
-    [13, -0.3, 3.45],
-    [-2, -26, 4],
-    [14, 12.3, 3.1],
-    [-16, 0.65, 4],
-  ])
-    if (roadDistance(x, z) > 0.9 && !obstacle(x, z)) palm(x, z, h, true);
-  for (const [x, z, r] of [
-    [-12.87, -8.71, 0.43],
-    [0.41, -7.96, 0.297],
-    [1.11, -7.64, 0.326],
-    [-8.14, -8, 0.49],
-    [-8.8, -8, 0.31],
-  ])
-    if (roadDistance(x, z) > 0.65) {
-      planter(x, z, r);
-      root.block(x, z, r * 1.75, r * 1.75, 1);
-    }
-  for (let i = 0; i < 1850; i++) {
-    const m = rnd() < 0.68,
-      t = m ? rnd(-108, 108) : rnd(-110, 3),
-      off = sample([-1, 1]) * (rnd(0.32, 1.96) + (m ? 2.125 : 1.36));
+  for (let i = 0; i < 1710; i++) {
+    const m = rnd() < 0.61,
+      t = i < 668 ? rnd(-21, 5) : m ? rnd(-108, 108) : rnd(-110, 4);
+    const off = sample([-1, 1]) * (rnd(0.13, 1.73) + (m ? 2.125 : 1.39));
     const x = m ? mainX(t) + off : t,
       z = m ? t : westZ(t) + off;
-    if (!ok(x, z, 0.26)) continue;
-    const h = rnd(0.08, 0.41),
-      c = sample(vines),
+    if (roadDistance(x, z) < 0.13) continue;
+    const h = rnd(0.103, 0.387),
       a = rnd(0, pi);
-    leafCard(x, 0, z, 0.72, h, a, 0, c, 'meadow');
-    leafCard(x, 0, z, 0.74, h, a + pi * 0.5, 0, c, 'meadow');
+    sprig(x, -0.026, z, 0.47, h, a, 0.023, 2, [0.55, 0.7, 0.53], 0, 'meadow');
+    if (i < 360) sprig(x, -0.015, z, 0.51, h, a + pi / 2, 0, 2, [0.51, 0.58, 0.47], 0, 'meadow');
+  }
+  for (const x of [-62, -64, -69, -74, -80, -88, -93, -98, -111]) {
+    for (const side of [-1, 1]) {
+      const z = westZ(x) + side * 3.12;
+      sprig(x, 0, z, 6.81, 6.62, pi / 2 + 0.22 * side, 0.4, 0, [0.7, 0.82, 0.73], 0);
+      sprig(x, 0, z, 4.75, 3.81, pi / 2 - 0.27 * side, 0.15, 3, [0.78, 0.8, 0.73], 0);
+    }
   }
 }

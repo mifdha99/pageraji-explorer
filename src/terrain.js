@@ -17,7 +17,7 @@ export function sky(scene) {
   mesh.renderOrder = -5;
   scene.add(mesh);
   scene.background = new T.Color(0xa6ddfa);
-  scene.fog = new T.Fog(0xd0dcd6, 15, 103);
+  scene.fog = new T.Fog(0xc8d3cd, 31, 103);
   // Several distant layers of the central Java skyline.
   material('far', { fog: false }, true);
   for (let layer = 0; layer < 3; layer++) {
@@ -56,18 +56,21 @@ function strip(main) {
   const side = width / 2,
     breaks = [-side - 0.73, -side, -side + 0.21, -0.81, 0.71, side - 0.21, side, side + 0.74];
   const shades = ['#c6ac84', '#d1c5ae', '#e5dfd7', '#e1d9d0', '#d2c9bc', '#e4d6bb', '#b29769', '#917c5c'];
-  const asphaltTint = main ? [1.79, 1.58, 1.28] : [1.59, 1.42, 1.2];
+  const asphaltTint = main ? [1.67, 1.45, 1.26] : [2.21, 1.906, 1.68];
   let prev;
   for (let k = 0; k <= length; k++) {
     const t = k - 147,
-      bumps = breaks.map((u, i) => u + (i === 1 || i === 6 ? rnd(-0.085, 0.085) : rnd(-0.07, 0.07)));
+      bumps = breaks.map((u, i) => u + (i === 1 || i === 6 ? rnd(-0.101, 0.101) : rnd(-0.07, 0.07)));
     for (let j = 0; j < 7 && k > 0; j++) {
       const isDirt = j === 0 || j === 6;
       const y = isDirt ? (main ? 0.016 : 0.018) : main ? 0.035 : 0.034;
       const pt = (i, step) => point((step === 1 ? bumps : prev)[i], t + step - 1, y);
-      const f = isDirt ? 3.8 : 6.5;
+      const stains = 0.954 + 0.09 * sin(t * 0.59 + j * 0.56) + 0.059 * cos(t * 2.8) + rnd(-0.045, 0.02);
+      const f = isDirt ? 2.6 : 4.7;
       const color = (i) =>
-        isDirt ? shade(shades[i], 2.61) : shade(asphaltTint, [0.5, 0.6, 0.93, 1, 1, 0.91, 0.67, 0.5][i]);
+        isDirt
+          ? shade(shades[i], 1.98 * stains)
+          : shade(asphaltTint, stains * [0.5, 0.6, 0.93, 1, 1, 0.91, 0.67, 0.5][i]);
       const L = color(j),
         R = color(j + 1);
       root.face(
@@ -86,11 +89,11 @@ function strip(main) {
         ],
       );
     }
-    if (k % 2 === 0)
+    if (k % 2 === 0 || Math.abs(t) < 25)
       for (let i = 0; i < 5; i++) {
-        const u = (rnd() > 0.5 ? -1 : 1) * (side + rnd(-0.34, 0.82));
+        const u = (rnd() > 0.5 ? -1 : 1) * (side + rnd(-0.46, 0.62));
         const [x, y, z] = point(u, t + rnd(-1, 1), 0.045),
-          w = rnd(0.02, 0.115);
+          w = rnd(0.013, 0.067);
         if (!main && x > 2) continue;
         root.face(
           [x - w, y, z],
@@ -122,8 +125,7 @@ export function ground() {
         [1.3, 1.3],
       );
     }
-  const base = new Plot(-2.4, -7, -0.15);
-  base.ground(0, 0, 16.8, 9.8, [2.1, 2.02, 1.84], 'gravel', 0.009, 6);
+
   strip(false);
   strip(true);
   // A thin broken line at the edge of the playable disc.
@@ -150,8 +152,8 @@ export function ground() {
     }
 }
 export function lights(scene, renderer, small) {
-  const hemisphere = new T.HemisphereLight(0xd9efff, 0xffdcbf, 1.46);
-  const sun = new T.DirectionalLight(0xffefd6, 2.5);
+  const hemisphere = new T.HemisphereLight(0xe7eeff, 0xf1dac0, 1.26);
+  const sun = new T.DirectionalLight(0xffefda, 3.15);
   scene.add(hemisphere, sun, sun.target);
   sun.castShadow = true;
   const width = small ? 19 : 25;
@@ -177,7 +179,7 @@ export function lights(scene, renderer, small) {
     if (!force && dist(x - prevX, z - prevZ) < 5) return;
     prevX = x;
     prevZ = z;
-    sun.position.set(x + 38, 45 + height(x, z), z + 18);
+    sun.position.set(x + 33, 45 + height(x, z), z + 15);
     sun.target.position.set(x, height(x, z), z);
     renderer.shadowMap.needsUpdate = true;
   };

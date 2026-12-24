@@ -30,6 +30,8 @@ let quality: Quality = Object.hasOwn(settings.quality, preference)
     ? 'Rendah'
     : 'Sedang';
 let world: Awaited<ReturnType<typeof createWorld>> | undefined;
+let study = false,
+  photo = false;
 let game = false,
   ready = false,
   disposed = false,
@@ -56,6 +58,7 @@ function sources() {
   const google = world.credits !== undefined;
   for (const el of document.querySelectorAll('.source')) el.textContent = world.mode;
   get('osm').hidden = google;
+  for (const b of buttons) b.hidden = google;
   get('google').hidden = !google;
   if (google) {
     get('providers').textContent = world.credits || '';
@@ -86,7 +89,7 @@ function hud() {
     ].join('\n');
   }
 }
-const active = () => game && !panel.open && ready && !document.hidden;
+const active = () => game && !study && !panel.open && ready && !document.hidden;
 function reset() {
   input.clear();
   player.reset();
@@ -95,7 +98,7 @@ function reset() {
 }
 function street() {
   const [lat, lon] = fromMeters(player.x, player.z);
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('.streetLink')) {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('.nearby')) {
     link.href =
       'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' +
       lat.toFixed(7) +
@@ -110,6 +113,10 @@ function syncQuality() {
   qualityButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === quality)));
 }
 function menu() {
+  if (study) {
+    leaveStudy();
+    return;
+  }
   if (panel.open) {
     panel.close();
     return;
@@ -123,6 +130,82 @@ function menu() {
   panel.showModal();
   panel.scrollTop = 0;
 }
+// The external frame is created only on request. Its pixels never enter the renderer.
+const ref = settings.reference;
+get<HTMLAnchorElement>('googleLink').href =
+  'https://www.google.com/maps/@' +
+  ref.camera.join(',') +
+  ',231a,75y,' +
+  ref.heading +
+  'h,84.53t/data=!3m8!1e1!3m6!1s' +
+  ref.pano +
+  '!2e0!5s20150601T000000!7i13312!8i6656';
+const buttons = [...document.querySelectorAll<HTMLButtonElement>('.compare')];
+function showStudy(original: boolean) {
+  photo = original;
+  const frame = get('reference');
+  frame.hidden = !original;
+  get('caption').hidden = original;
+  document.body.classList.toggle('photo', original);
+  get('local').setAttribute('aria-pressed', String(!original));
+  get('original').setAttribute('aria-pressed', String(original));
+  if (original && !frame.firstChild) {
+    const embed = document.createElement('iframe');
+    embed.title = 'Google Street View · Jl. Gedong Papak · Juni 2015';
+    embed.referrerPolicy = 'strict-origin-when-cross-origin';
+    embed.allowFullscreen = true;
+    embed.src = ref.embed;
+    frame.appendChild(embed);
+  }
+  if (!original) world?.studyView(true);
+}
+// Separate camera controls keep the walker where they left off.
+let drag: { id: number; x: number; y: number } | undefined;
+view.addEventListener('pointerdown', (e) => {
+  if (!study || photo || drag) return;
+  view.setPointerCapture(e.pointerId);
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+view.addEventListener('pointermove', (e) => {
+  if (!study || photo || !drag || drag.id !== e.pointerId) return;
+  world?.panStudy(e.clientX - drag.x, e.clientY - drag.y);
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+});
+view.addEventListener('lostpointercapture', (e) => {
+  if (drag?.id === e.pointerId) drag = undefined;
+});
+function leaveStudy() {
+  drag = undefined;
+  study = false;
+  photo = false;
+  get('reference').replaceChildren();
+  document.body.classList.remove('photo');
+  document.body.dataset.screen = game ? 'game' : 'home';
+  get('study').hidden = true;
+  world?.studyView(false);
+  prev = benchStart = performance.now();
+  frameCount = 0;
+  hud();
+  get(game ? 'menu' : 'streetView').focus();
+}
+for (const b of buttons)
+  b.onclick = () => {
+    if (!ready || !world || world.credits !== undefined) return;
+    if (panel.open) panel.close();
+    input.clear();
+    study = true;
+    get('study').hidden = false;
+    document.body.dataset.screen = 'study';
+    showStudy(false);
+    get('local').focus();
+  };
+get('leaveStudy').onclick = leaveStudy;
+get('original').onclick = () => {
+  if (navigator.onLine) showStudy(true);
+  else notice('Street View memerlukan koneksi internet.');
+};
+get('local').onclick = () => showStudy(false);
 const input = inputs(player, active, reset, menu);
 panel.onclose = () => {
   prev = performance.now();
@@ -203,7 +286,7 @@ function loop(now: number) {
   if (disposed || !world) return;
   const dt = Math.min(0.18, Math.max(0.0001, (now - prev) / 1000));
   prev = now;
-  if (!document.hidden && (!panel.open || !game)) {
+  if (!document.hidden && !photo && (!panel.open || !game)) {
     if (active()) soundStep(player.step(dt, input.read(dt)));
     elapsed += dt;
     if (!world.draw(dt, elapsed)) {
@@ -250,6 +333,7 @@ async function start() {
     ready = true;
     load.hidden = true;
     play.disabled = false;
+    for (const btn of buttons) btn.disabled = world.credits !== undefined;
     prev = benchStart = performance.now();
     frameId = requestAnimationFrame(loop);
   } catch (e) {

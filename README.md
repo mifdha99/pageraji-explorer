@@ -1,24 +1,39 @@
-# Langkah 3D · Pageraji
+# Langkah 3D · Pageraji, simpang Juni 2015
 
 **[Mulai Jelajah di GitHub Pages](https://mifdha99.github.io/pageraji-explorer/)** · [Hasil pengujian](PENGUJIAN.md) · [Tangkapan layar](screenshots/)
 
-Jelajah orang ketiga sejauh 100 m dari [pin Google Maps](https://maps.app.goo.gl/geyBQpmmN2dJGSGz9) di Pageraji, Cilongok, Banyumas. Aplikasi berjalan tanpa akun, API key, atau akses GPS. Pilih **Mulai Jelajah** lalu maju mengikuti jalan utama. Di pertigaan, belok kiri untuk melihat gang barat.
+Jelajah orang ketiga sejauh 100 m dari [pin Google Maps](https://maps.app.goo.gl/geyBQpmmN2dJGSGz9) di Pageraji, Cilongok, Banyumas. Aplikasi berjalan tanpa akun, API key, atau akses GPS. Pilih **Mulai Jelajah** untuk masuk ke gang barat. Maju melewati motor dan rumah berteras. Untuk kembali ke Jl. Gedong Papak, putar kamera ke belakang lalu maju melewati simpang.
 
 ![Tampilan permainan aktual di Chromium](screenshots/webgl-jalan.jpg)
 
+## Membandingkan dengan panorama
+
+1. Pilih **Bandingkan · Juni 2015** di halaman awal atau **Bandingkan simpang** di pengaturan saat bermain.
+2. Geser tampilan **Model 3D** untuk melihat ke arah jalan utama. Model dimulai pada arah 262,37° dari utara, menunduk 5,47°. Di layar tegak cakupan mendatar lebih sempit.
+3. Pilih **Street View** untuk membuka panorama resmi yang dibagikan lewat Google Maps, ID `5nDp1aewhBZoSSCHmh_nHQ`. Internet diperlukan. Jika sematan tidak muncul, ikon panah membuka [titik dan tanggal rujukan](https://www.google.com/maps/@-7.4009208,109.1587538,231a,75y,262.37h,84.53t/data=!3m8!1e1!3m6!1s5nDp1aewhBZoSSCHmh_nHQ!2e0!5s20150601T000000!7i13312!8i6656) di Google Maps. Google mengelola ketersediaan citra.
+4. Tombol × mengembalikan kamera permainan dan posisi karakter. Arah pada dua tampilan dapat diputar sendiri-sendiri. Menjelajah panorama tidak memindahkan karakter.
+
+![Simpang dalam rekonstruksi 3D](screenshots/study-simpang.jpg)
+
+[Motor dan tanaman andong](screenshots/study-motor.jpg) · [Teras dan talud](screenshots/study-rumah.jpg) · [Arah jalan utama](screenshots/study-utama.jpg) · [Kontrol ponsel](screenshots/touch-jalan.jpg)
+
 ## Ketelitian lokasi
 
-Pusat WGS84 adalah **−7.4009092, 109.1586991**. Tautan pendek mengarah ke pin yang ditampilkan Google Maps sebagai 7°24′03,3″ LS, 109°09′31,3″ BT, kode H5X5+JFP Pageraji, Kabupaten Banyumas. Tampilan URL Google membulatkan koordinat ke enam desimal. Data pin asli disimpan di [area.json](src/area.json). Karakter mulai di jalan utama sekitar **9,1 m** dari pusat, pada posisi lokal X = 7,55 m, Z = 5,00 m, kira-kira −7.4009544, 109.1587675. Pusat radius tetap pada pin.
+Pusat WGS84 adalah **−7.4009092, 109.1586991**. Tautan pendek mengarah ke pin yang ditampilkan Google Maps sebagai 7°24′03,3″ LS, 109°09′31,3″ BT, kode H5X5+JFP Pageraji, Kabupaten Banyumas. Tampilan URL Google membulatkan koordinat ke enam desimal. Data pin asli disimpan di [area.json](src/area.json). Karakter mulai di gang barat sekitar **5,3 m** dari pusat, pada posisi lokal X = 4,25 m dan Z = −3,184 m, kira-kira −7.4008804, 109.1587376.
+
+Kamera panorama berada di **−7.4009208, 109.1587538**. Selisih mendatarnya sekitar 4,48 m terhadap simpul pertigaan OSM. Jalan dan minimap memakai garis tengah OSM. Untuk komposisi searah, kamera pembanding model ditempatkan di mulut gang pada X = 7,55 m dan Z = −3,68 m, sekitar 5,19 m dari kamera Google. Tinggi kamera 2,18 m adalah pilihan visual. Sudut pandang, perspektif, dan letak objek di layar dapat berbeda. Pin radius 100 m tidak dipindahkan.
+
+Acuan visual adalah suasana Juni 2015. Pada pandangan barat tampak tanaman pisang, andong merah, semak rapat, motor, rumah di sisi yang lebih tinggi dan bayangan pohon. Pada arah utara tampak perkerasan tanpa marka, pagar tanaman, talud, kelapa serta kabel. Versi ini mengutamakan tampilan kebun di simpang. Warung yang terlihat di panorama Mei 2026 tidak digunakan sebagai fasad rujukan 2015. Kecocokan dengan seluruh desa pada tahun tertentu belum dibuktikan. Posisi, jenis dan jumlah motor merupakan interpretasi. Empat motor statis dilengkapi penghalang sederhana. Tidak ada lalu lintas atau pengendara bergerak.
 
 Mode publik bertanda **Rekonstruksi · Perkiraan**. Tabel [cakupan Google Maps Platform](https://developers.google.com/maps/coverage) belum menunjukkan cakupan Maps 3D untuk Indonesia saat diperiksa pada 21 Desember 2026. [Pemeriksa cakupan](https://developers.google.com/maps/documentation/javascript/3d/coverage?hl=id) membedakan medan global dan permukaan detail. Pencarian desa pada peta interaktif tidak memberikan hasil spesifik. Belum ada verifikasi positif bangunan fotorealistis di pin atau uji akses menggunakan API key aktif. Ketersediaan dapat berubah.
 
 | Lapisan | Data yang dipakai | Keterbatasan |
 | --- | --- | --- |
-| Jalan | Tiga ruas OpenStreetMap 626809218, 626856505 dan 926145817, membentuk dua jalur | Garis tengah dipertahankan. Lebar aspal 4,25 dan 2,72 m diperkirakan. Nama ruas utama mengikuti petunjuk sekitar. Gang barat adalah label arah. |
+| Jalan | Tiga ruas OpenStreetMap 626809218, 626856505 dan 926145817, membentuk dua jalur | Garis tengah dipertahankan. Lebar aspal 4,25 dan 2,78 m diperkirakan. Nama ruas utama mengikuti petunjuk sekitar. Gang barat adalah label arah. |
 | Bangunan | 31 tapak dari ekstrak OSM, 23 pusat persegi panjang di dalam radius | Minimap memakai poligon sumber. Bentuk 3D mengikuti persegi panjang berorientasi luas minimum. Ada sudut yang disederhanakan. Jumlah bangunan di lapangan bisa berbeda. |
 | Ketinggian | Gradien bidang dari 45 sampel Copernicus GLO-30 dalam 115 m | Model permukaan sekitar 30 m per sampel dapat mencakup atap atau vegetasi. Tinggi absolut perkerasan dan undakan belum disurvei. |
-| Tampilan | Rumah, kios, sekolah, papan, motor parkir, tanaman, sawah, langit dan perbukitan dibuat secara artistik | Fasad, nama dan penempatan usaha, objek, tinggi, warna, cahaya dan latar merupakan interpretasi. Tidak ada klaim kecocokan foto atau inventaris usaha terkini. |
-| Foto 360° | Tombol Street View membuka Google Maps di tab tersendiri, dekat posisi dan arah kamera saat menu dibuka | Google menentukan panorama terdekat. Foto tidak menjadi model, tekstur, permukaan pijak, atau sumber tumbukan. Batas radius hanya berlaku dalam aplikasi. |
+| Tampilan | Rumah, teras, talud, sekolah, papan, motor parkir, tanaman, sawah, langit dan perbukitan dibuat secara artistik | Fasad, penempatan tanaman, objek, tinggi, warna, cahaya dan latar merupakan interpretasi. Tidak ada klaim kecocokan foto atau inventaris usaha terkini. |
+| Foto 360° | Pembanding menampilkan sematan Google Maps terpisah. Menu juga menyediakan tautan untuk melihat lokasi karakter di Google Maps | Tanggal panorama terdekat dapat berbeda. Foto tidak menjadi model, tekstur, permukaan pijak, atau sumber tumbukan. Batas radius hanya berlaku dalam aplikasi. |
 | Citra satelit dan mesh Google | Tidak ada dalam build publik | Citra satelit berupa gambar permukaan. Untuk bangunan bergeometri dibutuhkan model 3D atau sumber survei. |
 
 ## Kontrol
@@ -60,7 +75,7 @@ Build memeriksa TypeScript dan membuat ulang `docs/`. Gunakan HTTP atau HTTPS ag
 - [src/controller.ts](src/controller.ts) memisahkan gerak, gravitasi, tumbukan dan kamera dari tampilan. Setiap langkah dibagi menjadi interval maksimum 1/90 detik. Masukan diagonal dinormalisasi. Kandidat posisi dibatasi ke cakram, diperiksa ulang sebelum diterima, dan dapat bergeser sepanjang penghalang. Gangguan koordinat atau ketinggian dipulihkan ke posisi aman terakhir.
 - Pijakan memakai bidang miring dengan penyesuaian sentimeter untuk jalan dan bahu. Posisi awal ditahan hingga permukaan dan model siap. Collider berbentuk kotak berorientasi dengan jarak aman 33 cm. Ada penghalang untuk rumah, teras, pagar, tiang, motor dan sebagian batang pohon. Tata letak dapat memblokir sudut kosong. Daun, rumput, kabel, sebagian ornamen dan kontur kecil tidak memiliki benturan presisi. Kamera memeriksa lintasan dari badan, memendek di dekat dinding lalu kembali perlahan. Karakter disembunyikan sementara bila kamera terlalu dekat.
 - [src/world.ts](src/world.ts), [src/avatar.ts](src/avatar.ts), [src/tiles.ts](src/tiles.ts) menggunakan **Three.js** sebagai renderer utama agar kamera, GLB, geometri rekonstruksi serta dukungan 3D Tiles dapat memakai koordinat lokal dan satu konteks WebGL. Plugin 3D Tiles dimuat secara dinamis. `src/cpu.js` adalah jalur cadangan Canvas untuk geometri Three.js pada browser tanpa WebGL atau dengan GPU emulasi yang dikenali.
-- `src/terrain.js`, `buildings.js`, `garden.js`, `kit.js` membentuk lingkungan secara deterministik. Geometri statis digabung per wilayah dan material. Detail jauh dikurangi. Resolusi gerak adaptif paling rendah pada jalur CPU dan kembali tajam setelah diam. Mode Rendah WebGL meniadakan peta bayangan lingkungan. Bayangan karakter adalah proyeksi sederhana.
+- `src/terrain.js`, `buildings.js`, `garden.js`, `vehicles.js`, `kit.js` membentuk lingkungan secara deterministik. Geometri statis digabung per wilayah dan material. Detail jauh dikurangi. Resolusi gerak adaptif paling rendah pada jalur CPU dan kembali tajam setelah diam. WebGL memakai peta bayangan statis berukuran 768, 1024 atau 2048 piksel per sisi. Kanopi memakai cabang 3D dan tekstur daun pada beberapa bidang bersilangan. Rumput dan semak menggunakan teknik serupa. Pengulangan tanaman dan tepi bidang bisa terlihat dari dekat. Bayangan karakter adalah proyeksi sederhana.
 - `src/main.ts`, `input.ts`, `radar.ts`, `style.css`, `audio.js` mengatur layar, input multipointer, minimap dan suara sintetis.
 - `tools/` berisi pembuat data dan karakter. `tests/` berisi uji fisika, model dan interaksi Chromium. `public/assets/` berisi aset yang dipublikasikan. `screenshots/` menyimpan tangkapan layar asli.
 
@@ -103,5 +118,7 @@ Skrip ditujukan untuk snapshot dengan 31 bangunan dan tiga ID ruas yang sama. Ji
   > produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
 - Tekstur [aspal](https://polyhaven.com/a/aerial_asphalt_01), [tanah](https://polyhaven.com/a/brown_mud_dry), [rumput](https://polyhaven.com/a/grass_ground), [batang](https://polyhaven.com/a/palm_tree_bark), [genteng](https://polyhaven.com/a/roof_tiles) dan [langit](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) dari [Poly Haven, CC0](https://polyhaven.com/license).
 - [Three.js r176](public/assets/three-LICENSE.txt) dengan loader dan exporter glTF, MIT. [3D Tiles Renderer 0.4.19](public/assets/tiles-LICENSE.txt), Apache 2.0. [Plus Jakarta Sans](public/assets/jakarta-LICENSE.txt), SIL OFL. [Draco](https://github.com/google/draco/blob/main/LICENSE) diunduh saat dibutuhkan oleh mode Google.
+- `kebun.webp`, `tajuk.webp` dan `teras.webp` dibuat khusus dengan generator gambar OpenAI dari deskripsi teks, lalu dikodekan sebagai WebP. Isinya mencakup daun, tajuk, rumpun tanaman, pintu, jendela, plester dan batu. Aset sintetis ini bukan dokumentasi fotografis rumah warga. Tidak ada materi Google yang diberikan ke generator.
+- Pembanding menggunakan sematan resmi dari menu Bagikan Google Maps yang dimuat hanya ketika pengguna memilih Street View. Permintaan dan atribusi dikelola Google di dalam iframe. Permainan dapat dijalankan tanpa memuat iframe.
 - Karakter, rig berbasis sendi, animasi, model prosedural, ikon, tekstur plester serta suara dibuat untuk proyek ini, termasuk pengembangan lanjutan dari [Pageraji Walk](https://github.com/mifdha99/pageraji-walk). Hak atas karya orisinal tetap pada pemegang haknya. Tidak memakai karakter atau aset dari GTA. Layanan Google tunduk pada ketentuan Google Maps Platform. Tidak ada salinan panorama atau model Google di repo.
 

@@ -25,7 +25,16 @@ function pixels(map) {
       h = (canvas.height = img.height);
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(img, 0, 0);
-    imageData.set(img, { w, h, p: ctx.getImageData(0, 0, w, h).data });
+    const pixels = { w, h, p: ctx.getImageData(0, 0, w, h).data };
+    // One reduced mip for CPU movement, with the full map restored at rest.
+    if (w > 512 && h > 512) {
+      const mw = (canvas.width = 384),
+        mh = (canvas.height = Math.round((384 * h) / w));
+      ctx.imageSmoothingQuality = 'medium';
+      ctx.drawImage(img, 0, 0, mw, mh);
+      pixels.mip = { w: mw, h: mh, p: ctx.getImageData(0, 0, mw, mh).data };
+    }
+    imageData.set(img, pixels);
     generation++;
   }
   return imageData.get(img);
@@ -76,11 +85,13 @@ export function software(canvas) {
     shadeFog,
     shadowed,
     worldMat;
+  const visible = new T.Frustum(),
+    projection = new T.Matrix4();
   const staticParts = [],
     moving = [];
   const sunSize = 2048,
     sun = new Float32Array(sunSize * sunSize);
-  const at = (x, y, z) => [1024 + 8 * (x - 0.8444 * y), 1024 + 8 * (z - 0.4 * y), y];
+  const at = (x, y, z) => [1024 + 8 * (x - 0.73333 * y), 1024 + 8 * (z - 0.3333 * y), y];
   function bake(m) {
     if (!m.castShadow) return;
     const blockData = block(m),
@@ -167,8 +178,23 @@ export function software(canvas) {
       const dy = y - ay;
       let u = du * dx - (e2x * dy) / det,
         v = dv * dx + (e1x * dy) / det;
-      let o = y * w + minX;
-      for (let x = minX; x <= maxX; x++, o++, u += du, v += dv) {
+      // Clip each row against the triangle edges before testing depth. This
+      // avoids scanning a full screen for long narrow ground strips.
+      let left = minX,
+        right = maxX;
+      if (maxX - minX > 32) {
+        const min = -0.000003;
+        if (du > 1e-12) left = Math.max(left, minX + Math.ceil((min - u) / du));
+        else if (du < -1e-12) right = Math.min(right, minX + (min - u) / du);
+        if (dv > 1e-12) left = Math.max(left, minX + Math.ceil((min - v) / dv));
+        else if (dv < -1e-12) right = Math.min(right, minX + (min - v) / dv);
+        if (du + dv > 1e-12) right = Math.min(right, minX + (1 - min - u - v) / (du + dv));
+        else if (du + dv < -1e-12) left = Math.max(left, minX + Math.ceil((1 - min - u - v) / (du + dv)));
+        u += du * (left - minX);
+        v += dv * (left - minX);
+      }
+      let o = y * w + left;
+      for (let x = left; x <= right; x++, o++, u += du, v += dv) {
         if (u < -0.000003 || v < -0.000003 || u + v > 1.000003) continue;
         const q = qa + u * (qb - qa) + v * (qc - qa);
         if (q <= Z[o]) continue;
@@ -194,16 +220,27 @@ export function software(canvas) {
           const X = world[0] * vx + world[4] * vy - world[8] * depth + world[12];
           const Y = world[1] * vx + world[5] * vy - world[9] * depth + world[13];
           const Z0 = world[2] * vx + world[6] * vy - world[10] * depth + world[14];
-          const k =
-            ((1024 + 8 * (X - 0.8444 * Y) + 0.5) | 0) + sunSize * ((1024 + 8 * (Z0 - 0.4 * Y) + 0.5) | 0);
-          if (sun[k] > Y + 0.27) {
-            R *= 0.704;
-            G *= 0.738;
-            B *= 0.81;
+          const uS = 1024 + 8 * (X - 0.73333 * Y),
+            vS = 1024 + 8 * (Z0 - 0.33333 * Y);
+          const ix = uS | 0,
+            iz = vS | 0,
+            k = ix + sunSize * iz,
+            l = Y + 0.245;
+          // Bilinear PCF with a coarser single lookup during motion.
+          let darkness = +(sun[k] > l);
+          if (!motion && ix > 0 && iz > 0 && ix < sunSize - 1 && iz < sunSize - 1) {
+            const a = uS - ix,
+              b = vS - iz;
+            darkness =
+              (1 - b) * (darkness * (1 - a) + a * +(sun[k + 1] > l)) +
+              b * ((1 - a) * +(sun[k + sunSize] > l) + a * +(sun[k + sunSize + 1] > l));
           }
+          R *= 1 - darkness * 0.418;
+          G *= 1 - darkness * 0.376;
+          B *= 1 - darkness * 0.285;
         }
-        if (shadeFog && depth > 18) {
-          let t = Math.min(1, (depth - 18) / (motion ? 49 : 72));
+        if (shadeFog && depth > 25) {
+          let t = Math.min(1, (depth - 25) / (motion ? 54 : 87));
           t = t * t * (3 - 2 * t);
           R += (203 - R) * t;
           G += (223 - G) * t;
@@ -252,11 +289,11 @@ export function software(canvas) {
       Math.abs(temp.y) > (Math.max(0, -temp.z) * h) / (2 * fl) + rad * 2
     )
       return;
-    tex = data.tex;
+    tex = motion && data.tex?.mip ? data.tex.mip : data.tex;
     cut = m.alphaTest * 255;
     alpha = m.opacity;
     shadeFog = m.fog;
-    shadowed = !!data.c && m.receiveShadow && !m.isMeshBasicMaterial;
+    shadowed = !!data.c && mesh.receiveShadow && !m.isMeshBasicMaterial;
     for (let i = 0; i < pos.length; i += 3) {
       const x = pos[i],
         y = pos[i + 1],
@@ -265,7 +302,17 @@ export function software(canvas) {
       vs[i + 1] = M[1] * x + M[5] * y + M[9] * z + M[13];
       vs[i + 2] = -(M[2] * x + M[6] * y + M[10] * z + M[14]);
     }
-    const reach = motion ? 57 : 83;
+    const reach = motion ? 44 : 89;
+    const shortRange =
+      mesh.name === 'vehicle'
+        ? 11
+        : mesh.name === 'meadow'
+          ? 8
+          : mesh.name === 'solid'
+            ? 24
+            : mesh.name === 'palm'
+              ? 42
+              : reach;
     const c = data.c,
       mat = m.color,
       elem = mesh.matrixWorld.elements;
@@ -294,12 +341,13 @@ export function software(canvas) {
         Math.max(ay, dy, ey) < -ry
       )
         continue;
+      if (motion && c && az > shortRange && dz > shortRange && ez > shortRange) continue;
       if (motion && az > 6 && dz > 6 && ez > 6 && c) {
         const u = dx * az - ax * dz,
           v = dy * az - ay * dz,
           U = ex * az - ax * ez,
           V = ey * az - ay * ez;
-        if (Math.abs(u * V - U * v) * fl * fl < 0.95 * az * az * ez * dz) continue;
+        if (Math.abs(u * V - U * v) * fl * fl < 1.43 * az * az * ez * dz) continue;
       }
       if (
         motion &&
@@ -385,26 +433,40 @@ export function software(canvas) {
           obj.userData.fixed = true;
         }
       });
-      staticParts.sort(
-        (a, b) =>
-          (a.material.transparent ? 2 : a.material.fog ? 0 : 1) -
-          (b.material.transparent ? 2 : b.material.fog ? 0 : 1),
-      );
     }
     for (const obj of staticParts) pixels(obj.material.map);
     const current = pose + '|' + fl + '|' + generation;
     if (dirty || current !== prev) {
+      visible.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, frame));
       buf.fill(255);
       Z.fill(0);
-      for (const obj of staticParts) {
-        if (!obj.visible) continue;
+      // Front-to-back first for early depth rejection in the software path.
+      const queue = staticParts.filter((obj) => obj.visible && visible.intersectsObject(obj));
+      for (const obj of queue) {
+        const ctr = block(obj).sphere.center;
+        obj.userData.sortKey =
+          (obj.material.transparent
+            ? 1e6
+            : !obj.material.fog
+              ? 5e5
+              : obj.name === 'grass'
+                ? 3e5
+                : obj.name === 'asphalt'
+                  ? -110
+                  : obj.name === 'gravel'
+                    ? 1e5
+                    : 0) + Math.hypot(ctr.x - worldMat[12], ctr.z - worldMat[14]);
+      }
+      queue.sort((a, b) => a.userData.sortKey - b.userData.sortKey);
+      for (const obj of queue) {
         const { center, radius } = block(obj).sphere;
         if (motion && obj.material.fog) {
           const far = Math.hypot(center.x - worldMat[12], center.z - worldMat[14]) - radius;
           if (
-            far > 43 ||
+            far > 41 ||
+            (far > 14 && obj.name === 'vehicle') ||
             (far > 12 && ['meadow', 'shadow', 'leaf'].includes(obj.name)) ||
-            (far > 31 && ['solid', 'foliage'].includes(obj.name))
+            (far > 37 && ['solid', 'foliage', 'fronds'].includes(obj.name))
           )
             continue;
         }

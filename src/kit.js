@@ -49,29 +49,63 @@ export function material(key, options = {}, basic = false) {
   return (mats[key] = new P({ side: T.DoubleSide, vertexColors: true, ...options }));
 }
 material('solid');
-// Tileable, lightly mottled limewash. Keep its seed separate from scenery.
-function plasterMap() {
-  const map = canvasMap(384, 384, (c, w, h) => {
-    let seed = 18225;
-    const noise = () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    c.fillStyle = '#fcfaf6';
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 58000; i++) {
-      const d = i < 200 ? 20 + noise() * 30 : i < 3000 ? 2 + noise() * 3 : 1;
-      c.fillStyle = 'rgba(57,42,20,' + (d > 12 ? 0.008 : d > 1 ? 0.045 : 0.19) * noise() + ')';
-      const x = noise() * w,
-        y = noise() * h;
-      for (const u of [x, x - w]) for (const v of [y, y - h]) c.fillRect(u, v, d, d);
-    }
-  });
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  return map;
+// Atlases keep nearby window frames, doors, walls and planting in the same draw calls.
+material('teras', { map: imageMap('teras') });
+// Light transmitted through a cluster is represented in its albedo. Avoid
+// per-fragment shadow sampling on multiple overlapping, double-sided leaves.
+for (const [id, file] of [
+  ['foliage', 'kebun'],
+  ['fronds', 'tajuk'],
+  ['meadow', 'tajuk'],
+]) {
+  const map = id === 'meadow' ? mats.fronds.map : imageMap(file);
+  map.anisotropy = 1;
+  material(id, { map, alphaTest: id === 'meadow' ? 0.72 : 0.52 }, true);
 }
-material('plaster', { map: plasterMap() });
+export function panel(p, x, y, z, w, h, cell, color = '#fff') {
+  const u = (cell % 2) * 0.5,
+    v = cell < 2 ? 0.5 : 0;
+  const u0 = u + 0.006,
+    u1 = u + 0.494,
+    v0 = v + 0.006,
+    v1 = v + 0.494;
+  p.face(
+    [x - w / 2, y, z],
+    [x + w / 2, y, z],
+    [x + w / 2, y + h, z],
+    [x - w / 2, y + h, z],
+    color,
+    'teras',
+    null,
+    [
+      [u0, v0],
+      [u1, v0],
+      [u1, v1],
+      [u0, v1],
+    ],
+  );
+}
+// Weathered facing split into masonry courses or stucco bays, mirrored at joins.
+export function wall(p, x, y, z, w, h, stone = false, tint = [1.14, 1.12, 1.1]) {
+  const n = Math.max(1, Math.round(w / (stone ? 1.44 : 3.3)));
+  const f = stone ? 0 : 0.5;
+  for (let i = 0; i < n; i++) {
+    const x0 = x + w * (i / n - 0.5),
+      x1 = x0 + w / n;
+    const u = f + (i % 2 ? 0.494 : 0.006),
+      u1 = f + (i % 2 ? 0.006 : 0.494),
+      v = 0.006 + Math.min(0.488, h * (stone ? 0.32 : 0.135));
+    const low = shade(tint, 0.61);
+    p.face([x0, y, z], [x1, y, z], [x1, y + h, z], [x0, y + h, z], [low, low, tint, tint], 'teras', null, [
+      [u, 0.006],
+      [u1, 0.006],
+      [u1, v],
+      [u, v],
+    ]);
+  }
+}
 material('leaf');
+material('vehicle');
 material('grass', { map: imageMap('grass_ground') });
 material('asphalt', { map: imageMap('aerial_asphalt_01') });
 material('gravel', { map: imageMap('brown_mud_dry') });
@@ -125,7 +159,7 @@ export function flush(scene) {
   }
 }
 function batch(name, x, z) {
-  const sz = ['solid', 'leaf', 'foliage', 'meadow', 'fronds'].includes(name) ? 21 : 73;
+  const sz = ['solid', 'vehicle', 'leaf', 'foliage', 'meadow', 'fronds', 'palm'].includes(name) ? 21 : 73;
   const key = name + Math.floor(x / sz + 0.5) + '_' + Math.floor(z / sz + 0.5);
   if (!batches.has(key)) batches.set(key, { name, v: [], col: [], uv: [], i: [] });
   return batches.get(key);

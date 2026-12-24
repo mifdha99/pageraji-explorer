@@ -1,5 +1,16 @@
 import { settings } from './config';
-import { clamp, colliders, dist, groundY, height, legal, obstacle, radius, roadDistance } from './geo';
+import {
+  clamp,
+  colliders,
+  dist,
+  foliageLimit,
+  groundY,
+  height,
+  legal,
+  obstacle,
+  radius,
+  roadDistance,
+} from './geo';
 
 export type Input = { right: number; forward: number; run: boolean };
 export const rest = (): Input => ({ right: 0, forward: 0, run: false });
@@ -133,14 +144,14 @@ export class Explorer {
       cz = Math.cos(this.yaw);
     const target = this.y + camera.height;
     const slope = Math.tan(this.pitch);
-    let limit = this.zoom;
+    let limit = foliageLimit(this.x, this.z, -sx, cz, target, slope, this.zoom);
     // Swept safety margin is wider than a sample interval and the near plane.
-    for (let d = 0.05; d <= this.zoom + 0.07; d += 0.065) {
+    for (let d = 0.05; d <= limit + 0.07; d += 0.065) {
       const x = this.x - sx * d,
         z = this.z + cz * d,
         h = target + slope * d - height(x, z);
       if (h < 0.34 || obstacle(x, z, 0.18, h - 0.2)) {
-        limit = Math.max(0.06, d - 0.1);
+        limit = Math.min(limit, Math.max(0.06, d - 0.1));
         break;
       }
     }

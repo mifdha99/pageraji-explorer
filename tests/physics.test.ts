@@ -18,6 +18,7 @@ import {
   radius,
   roadDistance,
   solid,
+  shadeVolume,
   toMeters,
   westZ,
 } from '../src/geo';
@@ -200,4 +201,43 @@ test('GLB benar-benar dimuat, tinggi dan tiga animasi valid, telapak menyentuh t
     }
     assert(min > -0.02 && max < 0.08, clip.name + ' ' + min + '/' + max);
   }
+});
+
+test('panorama Juni 2015, titik pembanding dan jalur barat sampai batas', () => {
+  const { reference } = settings;
+  const [x, z] = toMeters(...(reference.camera as [number, number]));
+  approx(x, 6.04, 0.01);
+  approx(z, 1.283, 0.01);
+  assert(reference.embed.includes(reference.pano));
+  assert(reference.embed.includes('!3f' + reference.heading + '!'));
+  assert(roadDistance(reference.junction.x, reference.junction.z) < -0.3);
+  foundations();
+  const p = new Explorer();
+  p.ready();
+  approx(westZ(p.x), p.z, 0.002);
+  for (let k = 0; k < 810; k++) {
+    p.step(1 / 30, { ...rest(), run: true, forward: 1 });
+    assert(p.distance <= 100 + 1e-9);
+    approx(p.y, groundY(p.x, p.z));
+    assert(Math.abs(westZ(p.x) - p.z) < 0.005);
+    assert(!obstacle(p.x, p.z));
+    if (p.nearEdge && p.distance > 99.999) break;
+  }
+  approx(p.distance, 100);
+  assert.equal(p.recoveries, 0);
+});
+
+test('tajuk pisang memendekkan lengan kamera tanpa menghalangi pejalan', () => {
+  foundations();
+  const p = new Explorer();
+  p.ready();
+  shadeVolume(p.x, p.z + 3.9, 1.34, 4.7);
+  p.yaw = p.view = 0;
+  const close = p.camera(0.04);
+  assert(!close.hide && p.boom > 2 && p.boom < 2.56);
+  assert(!obstacle(p.x, p.z + 3.9));
+  p.yaw = p.view = Math.PI;
+  for (let i = 0; i < 45; i++) p.camera(0.04);
+  approx(p.boom, p.zoom, 0.001);
+  foundations();
 });
