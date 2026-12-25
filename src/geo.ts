@@ -1,9 +1,9 @@
 import { needsOutline, footprintDistance } from './footprint';
 import area from './area.json';
 import outer from './outer.json';
-import { height } from './surface';
+import { height, localOffset } from './surface';
 export { height } from './surface';
-import { mainX, westZ } from './section';
+import { mainX, westZ, roadHalf, roadDrop, crossingHeight, entranceY } from './section';
 export { mainX, westZ } from './section';
 import { settings } from './config';
 
@@ -53,8 +53,9 @@ export function nearestRoad(x: number, z: number) {
     const X = s.x + s.dx * t,
       Z = s.z + s.dz * t;
     const d = (X - x) ** 2 + (Z - z) ** 2;
-    if (d >= (gap + s.half) ** 2 && gap + s.half >= 0) continue;
-    const test = Math.sqrt(d) - s.half;
+    const cutoff=gap+s.half+.25;
+    if (d >= cutoff**2 && cutoff >= 0) continue;
+    const test = Math.sqrt(d) - roadHalf(s.idx,s.half,X,Z);
     if (test < gap) {
       gap = test;
       idx = s.idx;
@@ -81,10 +82,13 @@ export function roadDistance(x: number, z: number) {
   return nearestRoad(x, z).gap;
 }
 export function groundY(x: number, z: number) {
-  const { gap, idx } = nearestRoad(x, z);
-  return (
-    height(x, z) + (gap < 0.06 ? (idx === 0 ? 0.042 : idx === 1 ? 0.039 : 0.035) : gap < 0.76 ? 0.016 : 0)
-  );
+  const deck=entranceY(x,z);
+  if(Number.isFinite(deck))return Math.max(height(x,z)+.04,deck);
+  const { gap, idx,u,v } = nearestRoad(x, z);
+  if(gap>.19 && gap<1.43 && crossingHeight(x,z))return height(x,z)-localOffset(x,z)+.072;
+  const half=roadHalf(idx,roads[idx].width/2,u,v);
+  const y=(idx===0?.042:idx===1?.039:.034-idx*.00034)-roadDrop(idx,half+gap,half);
+  return height(x,z)+(gap<.06?y:gap<(idx===0?.39:.55)?.016:0);
 }
 export function currentRoad(x: number, z: number) {
   const { gap, idx } = nearestRoad(x, z);

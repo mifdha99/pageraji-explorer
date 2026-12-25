@@ -311,7 +311,7 @@ test('relief kontinu, tidak datar, tinggi jalan di atas tanah dan slope stabil',
       hi = Math.max(hi, y);
       // Continuity at grid edges and inside the two triangles.
       assert(Math.abs(regionalHeight(x, z) - regionalHeight(x + 0.001, z - 0.001)) < 0.00018);
-      const graded = x >= -24 && x <= 12 && z >= -32 && z <= 16;
+      const graded = localOffset(x,z)!==0 || localOffset(x+.001,z-.001)!==0;
       assert(Math.abs(y - height(x + 0.001, z - 0.001)) < (graded ? 0.003 : 0.00018));
     }
   assert(lo < -26 && hi > 21 && hi - lo < 49);
@@ -357,18 +357,22 @@ test('kamera mata sejajar arah jalan, kendali saat menanjak, reset dan pergantia
 });
 
 test('penampang gang, cekungan, halaman tinggi dan pijakan melintasi lereng', () => {
-  assert(cuts.length > 0 && cuts.length < 108);
+  assert(cuts.length > 250 && cuts.length < 1100);
   for (const x of [-8, -5, -1, 1, 3]) {
-    assert(localOffset(x, westZ(x) - 2.37) < -0.255);
-    assert(localOffset(x, westZ(x) - 5.44) > 0.88);
+    if (x < 0) {
+      assert(localOffset(x, westZ(x) - 2.37) < -0.255);
+      assert(localOffset(x, westZ(x) - 5.44) > 0.88);
+    } else {
+      assert(localOffset(x, westZ(x) - 5.44) < 0.6);
+    }
     for (let z = -1.3; z < 1.31; z += 0.05) approx(localOffset(x, westZ(x) + z), 0);
   }
   for (let z = -38; z < 17; z += 0.125) {
     approx(localOffset(mainX(z), z), 0);
-    approx(localOffset(mainX(z) - 1.775, z), 0);
+    approx(localOffset(mainX(z) - 2.25, z), 0);
   }
   const p = free();
-  p.x = 1;
+  p.x = -1;
   p.z = westZ(1);
   p.y = groundY(p.x, p.z);
   p.view = p.yaw = 0;
@@ -385,7 +389,7 @@ test('penampang gang, cekungan, halaman tinggi dan pijakan melintasi lereng', ()
 test('arah teras rumah sudut, lebar jalan dan empat arah pembanding', () => {
   foundations();
   assert(Math.abs(homes[28].yaw - Math.PI / 2) < 0.18);
-  approx(roads[0].width, 3.55);
+  approx(roads[0].width, 4.5);
   approx(roads[1].width, 2.48);
   assert.equal(comparisons.length, 4);
   for (const {
@@ -423,4 +427,64 @@ test('tapak tak beraturan, sudut dalam dan garis dinding mengikuti poligon', () 
     assert(footprintDistance(b.points, b.x, b.z) > 0.4);
     assert(!obstacle(b.x, b.z), 'cekungan tapak ' + b.osm);
   }
+});
+
+import {runs,drainXZ,crossings,roadHalf,grading} from '../src/section';
+test('lebar simpang, penampang saluran, lereng kebun dan pelat penyeberangan',()=>{
+  approx(roadHalf(0,2.25,0,-100)*2,4.5);
+  approx(roadHalf(0,2.25,0,-459)*2,5);
+  approx(roadHalf(1,1.24,-32,0)*2,2.48);
+  assert(roadHalf(1,1.24,6,0)>1.4);
+  assert(runs.length>30);
+  for(const r of runs){
+    const t=r.start+(r.end-r.start)*.25;
+    assert(localOffset(...drainXZ(r,t))<-.24);
+    assert(localOffset(...drainXZ(r,t,1.98))>.055);
+    const [x,z]=drainXZ(r,t,-r.offset);
+    approx(localOffset(x,z),0);
+    assert(groundY(x,z)>groundY(...drainXZ(r,t)));
+    for(let k=r.start;k<r.end;k+=.5)for(let q=-.6;q<5;q+=.75){
+      const [u,v]=drainXZ(r,k,q),X=Math.round(u*4)/4,Z=Math.round(v*4)/4;
+      approx(localOffset(X,Z),grading(X,Z),.0001);
+    }
+  }
+  for(const {r,t} of crossings){
+    const [x,z]=drainXZ(r,t);
+    approx(groundY(x,z)-regionalHeight(x,z),.072);
+    assert(groundY(x,z)-height(x,z)>.26);
+  }
+});
+test('sepeda mengayuh, meluncur, mengerem, berbelok, turun dan kembali jalan',()=>{
+  const p=free(),h=1/60;
+  assert(p.mount() && p.riding);
+  const phase=p.pedalPhase;
+  for(let i=0;i<240;i++)p.step(h,{...rest(),forward:1});
+  assert(p.pedalPhase>phase+5 && p.odometer>12 && p.speed>5.3);
+  const before=p.speed,angle=p.facing,coast=p.pedalPhase;
+  p.step(.17,{...rest(),right:1});
+  assert(p.facing>angle && p.lean<0 && p.speed>0 && p.speed<before);
+  approx(p.pedalPhase,coast);
+  for(let i=0;i<90;i++)p.step(h,{...rest(),forward:-1});
+  approx(p.speed,0);
+  assert(p.mount() && !p.riding);
+  for(let i=0;i<70;i++)p.step(h,{...rest(),forward:1});
+  approx(p.speed,1.58,.01);
+  assert(!p.recoveries);
+});
+test('sepeda berhenti di penghalang tipis, menolak ruang sempit dan menghormati batas peta',()=>{
+  const p=free();
+  p.view=p.yaw=p.facing=0;
+  solid(p.x,p.z-4,7,.05);
+  assert(p.mount());
+  for(let i=0;i<100;i++)p.step(.045,{right:0,forward:1,run:true});
+  assert(p.z>settings.spawn.z-3.1 && p.z<settings.spawn.z-2.7);
+  approx(p.speed,0);
+  p.reset();
+  assert(!p.riding);
+  solid(p.x-.67,p.z,.16,.45);
+  assert(!p.mount());
+  const a=free();
+  assert(a.relocate(places[3]) && a.mount());
+  for(let k=0;k<140;k++)a.step(1/30,{right:0,forward:1,run:true});
+  assert(a.distance<=500 && a.distance>499 && a.recoveries===0);
 });

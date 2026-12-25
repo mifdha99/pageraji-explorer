@@ -1,4 +1,4 @@
-import { grading } from './section';
+import { grading, drainXZ, runs } from './section';
 import relief from './relief.json';
 // Smooth DSM samples are resampled once. Physics and geometry then use the
 // very same two triangles per cell, including points on the diagonal.
@@ -50,8 +50,15 @@ const n = 16,
   stepFine = pitchM / n;
 const codes = new Map<number, Float32Array>();
 export const cuts: { x: number; z: number; step: number; n: number }[] = [];
-for (let x = -24; x < 12; x += pitchM)
-  for (let z = -32; z < 16; z += pitchM) {
+const tiles=new Map<number,[number,number]>();
+function addTile(u:number,v:number) {
+  const x=Math.floor(u/pitchM)*pitchM, z=Math.floor(v/pitchM)*pitchM;
+  tiles.set(x*2048+z,[x,z]);
+}
+for(let x=-24;x<12;x+=pitchM)for(let z=-32;z<16;z+=pitchM)addTile(x,z);
+for(const run of runs)for(let t=run.start-1;t<=run.end+1;t+=1)
+  for(let q=-1.5;q<=6;q+=1.5)addTile(...drainXZ(run,t,q));
+for (const [x,z] of tiles.values()) {
     const d = new Float32Array(s * s);
     let total = 0;
     for (let i = 0; i <= n; i++)
@@ -68,7 +75,7 @@ export function subdivided(x: number, z: number) {
   return codes.has(x * 2048 + z);
 }
 export function localOffset(x: number, z: number) {
-  if (x < -24 || x >= 12 || z < -32 || z >= 16) return 0;
+  if (x < -108 || x >= 84 || z < -464 || z >= 484) return 0;
   const X = Math.floor(x / pitchM) * pitchM,
     Z = Math.floor(z / pitchM) * pitchM;
   const d = codes.get(X * 2048 + Z);

@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync } from 'node:fs';
 const url = process.env.APP_URL || 'http://127.0.0.1:8384/';
 const mode = process.argv[2] || 'desktop',
-  mobile = mode === 'touch' || mode === 'weatherTouch';
+  mobile = mode === 'controls' || mode === 'touch' || mode === 'weatherTouch' || mode === 'ride';
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.CHROME_PATH || undefined,
@@ -197,6 +197,126 @@ try {
   assert.match(await info(), /jalur terhalang 0/);
   assert.match(await info(), /Pemulihan 0/);
   console.log('initial', await info());
+  if(mode==='controls'){
+    const session=await page.context().newCDPSession(page);
+    const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints});
+    async function point(id,n=1){
+      const r=await page.locator('#'+id).boundingBox();
+      return {x:r.x+r.width/2,y:r.y+r.height/2,id:n};
+    }
+    const heading=async()=>parseFloat((await info()).match(/Kamera ([0-9.]+)/)[1]);
+    const speed=async()=>parseFloat((await info()).match(/· ([0-9.]+) m\/s/)[1]);
+    const start=await heading();
+    const thumb={id:1,x:85,y:473};
+    const turn={id:2,x:206,y:422};
+    // Start the camera gesture first and then a new floating joystick.
+    await touch('touchStart',turn);
+    await touch('touchStart',turn,thumb);
+    await touch('touchMove',{...turn,x:278},{...thumb,y:430});
+    await page.waitForTimeout(500);
+    assert((await heading())>start+24 && (await speed())>1.4,await info());
+    await touch('touchEnd');
+    await page.tap('#reset');
+    await page.waitForTimeout(250);
+    const pad=await point('stick');
+    await touch('touchStart',pad);
+    await touch('touchMove',{...pad,y:pad.y-105});
+    await touch('touchEnd');
+    await page.waitForTimeout(680);
+    assert.equal(await page.getAttribute('#run','aria-pressed'),'true');
+    assert((await speed())>4.43,await info());
+    const eye=await point('glance',3);
+    await touch('touchStart',eye);
+    await touch('touchMove',{...eye,x:eye.x-102});
+    await page.waitForTimeout(240);
+    assert((await heading())<start-45,await info());
+    assert((await speed())>4.43);
+    await touch('touchEnd');
+    await page.waitForTimeout(700);
+    assert(Math.abs((await heading())-start)<1,await info());
+    await page.tap('#stick');
+    await page.waitForTimeout(540);
+    assert.equal(await speed(),0);
+    assert.equal(await page.getAttribute('#run','aria-pressed'),'false');
+    await page.tap('#reset');
+    await page.waitForTimeout(1550);
+    for(const id of ['duck','prone','prone','jump']){
+      await page.tap('#'+id);
+      await page.waitForTimeout(220);
+      if(id!=='prone')assert.equal(await page.getAttribute('#'+id,'aria-pressed'),'true');
+      if(id==='prone'&&await page.getAttribute('#prone','aria-pressed')==='false')continue;
+      await page.waitForTimeout(630);
+      assert.equal(await page.getAttribute('#'+id,'aria-pressed'),id==='jump'?'false':'true');
+    }
+    await page.tap('#locate');
+    await page.tap('#largeMap',{position:{x:189,y:114}});
+    await page.locator('#travel form button').tap();
+    await page.waitForSelector('#destination:visible');
+    assert.match(await read('destination'),/\d+ m/);
+    await page.tap('#locate');
+    await page.tap('#unpin');
+    await page.locator('#travel form button').tap();
+    await page.waitForSelector('#destination',{state:'hidden'});
+    await page.tap('#menu');
+    await page.uncheck('#debug');
+    await page.tap('#resume');
+    await page.setViewportSize({width:852,height:393});
+    await page.waitForTimeout(480);
+    await page.tap('#reset');
+    await page.tap('#jump');
+    await page.waitForTimeout(180);
+    await shot('lompat');
+    await page.waitForTimeout(1300);
+    await shot('kontrol');
+    await page.tap('#prone');
+    await page.waitForTimeout(850);
+    await shot('tiarap');
+  }
+  if(mode==='ride'){
+    await click('menu');
+    for (const key of ['natural','life']) {
+      assert(await page.isChecked('#'+key));
+      await page.uncheck('#'+key);
+      assert(!await page.isChecked('#'+key));
+    }
+    await click('resume');
+    await page.waitForTimeout(300);
+    await click('menu');
+    for (const key of ['natural','life']) await page.check('#'+key);
+    await click('resume');
+    await page.tap('#audio');
+    assert.equal(await page.getAttribute('#audio','aria-pressed'),'true');
+    await page.tap('#portrait');
+    await page.waitForSelector('#portrait[aria-pressed=true]');
+    await shot('detail-wajah');
+    await page.tap('#portrait');
+    await page.tap('#bike');
+    await page.waitForSelector('#bike[aria-pressed=true]');
+    const session=await page.context().newCDPSession(page);
+    const s=await page.locator('#stick').boundingBox();
+    const touch=(type,y)=>session.send('Input.dispatchTouchEvent',{type,
+      touchPoints:y==null?[]:[{id:1,x:s.x+s.width/2,y:s.y+s.height/2+y}]});
+    await touch('touchStart',-45);
+    await page.waitForFunction(()=>parseFloat(document.querySelector('#velocity').textContent)>=10);
+    await shot('sepeda');
+    console.log('kayuh',await info());
+    await touch('touchMove',44);
+    await page.waitForFunction(()=>parseFloat(document.querySelector('#velocity').textContent)===0);
+    await touch('touchEnd');
+    await page.tap('#bike');
+    await page.waitForSelector('#bike[aria-pressed=false]');
+    assert(await page.locator('#velocity').isHidden());
+    assert.match(await info(),/Pemulihan 0/);
+    await page.tap('#reset');
+    await page.waitForTimeout(440);
+    assert.equal(await dist(),5.3);
+    await page.keyboard.press('b');
+    await page.waitForSelector('#bike[aria-pressed=true]');
+    await page.keyboard.press('c');
+    await page.waitForSelector('#portrait[aria-pressed=true]');
+    await page.keyboard.press('b');
+    await page.waitForSelector('#portrait[aria-pressed=false]');
+  }
   if (mode.startsWith('weather')) {
     const pick = async (box, name) =>
       mode === 'weatherGL'
@@ -234,7 +354,7 @@ try {
     await click('locate');
     await shot(mode + '-peta');
     const list = page.locator('#places button');
-    assert.equal(await list.count(), 8);
+    assert.equal(await list.count(), 12);
     await list.nth(1).click();
     await page.waitForSelector('#notice', { state: 'hidden' });
     await page.waitForTimeout(650);
@@ -363,7 +483,7 @@ try {
       assert.equal(await dist(), initial);
       await page.setViewportSize({ width: 852, height: 393 });
       await page.waitForTimeout(550);
-      const ids = ['#dial', '#stick', '#run', '#reset', '#pov', 'footer'];
+      const ids = ['#dial', '#stick', '#run', '#reset', '#pov', '#bike', '#portrait', 'footer'];
       const rects = await Promise.all(ids.map((id) => page.locator(id).boundingBox()));
       for (const [j, a] of rects.entries())
         for (const b of rects.slice(j + 1))

@@ -1,5 +1,6 @@
 // Small software renderer for browsers without WebGL 2. The same indexed
 // geometry, camera, textures and rig are drawn using a depth buffer in Canvas.
+import { effects, canvasResolve } from './optics.js';
 import * as T from 'three';
 
 const frame = new T.Matrix4(),
@@ -47,7 +48,7 @@ function block(mesh) {
   if (!blocks.has(g)) {
     if (!g.boundingSphere) g.computeBoundingSphere();
     const pos = attr.position.array,
-      uv = attr.uv?.array;
+      uv = attr.uv?.array ?? new Float32Array(2*attr.position.count);
     const idx = g.index?.array || Uint32Array.from({ length: pos.length / 3 }, (_, i) => i);
     blocks.set(g, {
       pos,
@@ -104,6 +105,7 @@ export function software(canvas) {
     depthFog,
     road,
     pool;
+  let smoothShade=false,gainU=0,gainV=0;
   const maps = new Set();
   const at = (x, y, z) => [1024 + 8 * (x - originX - sx * y), 1024 + 8 * (z - originZ - sz * y), y];
   function bake(m) {
@@ -240,6 +242,10 @@ export function software(canvas) {
             B += (fb - B) * a;
           }
         }
+        if (smoothShade) {
+          const light=1+u*gainU+v*gainV;
+          R*=light;G*=light;B*=light;
+        }
         if (shadowed && depth < (motion ? 22 : 60)) {
           const vx = ((x - w * 0.5) * depth) / fl,
             vy = ((h * 0.5 - y) * depth) / fl;
@@ -331,7 +337,7 @@ export function software(canvas) {
       !!data.c &&
       mesh.receiveShadow &&
       !m.isMeshBasicMaterial &&
-      !(motion && (mesh.name === 'foliage' || mesh.name === 'fronds'));
+      !(motion && (mesh.name === 'foliage' || mesh.name === 'fronds' || mesh.name==='botany'));
     for (let i = 0; i < pos.length; i += 3) {
       const x = pos[i],
         y = pos[i + 1],
@@ -344,7 +350,7 @@ export function software(canvas) {
     const shortRange =
       mesh.name === 'vehicle'
         ? 11
-        : ['verge', 'padi', 'litter', 'meadow'].includes(mesh.name)
+        : ['verge', 'litter', 'meadow'].includes(mesh.name)
           ? 8
           : mesh.name === 'solid'
             ? 24
@@ -354,6 +360,20 @@ export function software(canvas) {
     const c = data.c,
       mat = m.color,
       elem = mesh.matrixWorld.elements;
+    // Interpolate illumination over the animated skin, cotton and bodywork.
+    // Skip the additional per-vertex work for distant geometry.
+    const smooth=effects.natural&&!mesh.userData.fixed&&!m.isMeshBasicMaterial&&temp.z>-13;
+    if(smooth){
+      const light=data.light??=new Float32Array(pos.length/3);
+      const L=weather.dir,ambient=weather.hemi*.316+(m.emissiveMap?m.emissive.g:0);
+      const x=L.x*elem[0]+L.y*elem[1]+L.z*elem[2];
+      const y=L.x*elem[4]+L.y*elem[5]+L.z*elem[6];
+      const z=L.x*elem[8]+L.y*elem[9]+L.z*elem[10];
+      const gain=weather.power*.265/(Math.sqrt(x*x+y*y+z*z)||1);
+      for(let j=0,i=0;j<pos.length;j+=3,i++){
+        light[i]=Math.sqrt(Math.max(.06,ambient+gain*Math.max(0,x*normal[j]+y*normal[j+1]+z*normal[j+2])));
+      }
+    }
     for (let k = 0; k < idx.length; k += 3) {
       const a = 3 * idx[k],
         d = 3 * idx[k + 1],
@@ -395,6 +415,12 @@ export function software(canvas) {
         Math.max(Math.abs(dx - ax), Math.abs(dy - ay), Math.abs(ex - ax), Math.abs(ey - ay)) < az * 0.005
       )
         continue;
+      smoothShade=smooth&&az>=NEAR&&dz>=NEAR&&ez>=NEAR;
+      if(smoothShade){
+        const base=data.light[idx[k]];
+        gainU=data.light[idx[k+1]]/base-1;
+        gainV=data.light[idx[k+2]]/base-1;
+      }
       let sr = 1,
         sg = 1,
         sb = 1;
@@ -409,7 +435,7 @@ export function software(canvas) {
         const L = weather.dir;
         const lambert = (L.x * X + L.y * Y + L.z * V) / len;
         const dir =
-          mesh.name === 'foliage' || mesh.name === 'fronds'
+          mesh.name === 'foliage' || mesh.name === 'fronds' || mesh.name==='botany'
             ? 0.59 + 0.31 * Math.abs(lambert)
             : Math.max(0, lambert);
         const hemi = weather.hemi * 0.316,
@@ -417,6 +443,9 @@ export function software(canvas) {
         sr = hemi * weather.ambient.r + light * weather.sun.r;
         sg = hemi * weather.ambient.g + light * weather.sun.g;
         sb = hemi * weather.ambient.b + light * weather.sun.b;
+        if (m.emissiveMap && mesh.name!=='windows') {
+          sr+=m.emissive.r; sg+=m.emissive.g; sb+=m.emissive.b;
+        }
         if (mesh.name === 'windows') {
           sr += weather.glow * 4.95;
           sg += weather.glow * 2.3;
@@ -440,6 +469,7 @@ export function software(canvas) {
   }
   // Render full detail when stationary. While moving, use a smaller buffer
   // to limit pixel fill on CPU-only browsers. Restore full detail at rest.
+  let resolved;
   let maxPixels = 92000,
     fullX = 0,
     fullY = 0,
@@ -454,6 +484,7 @@ export function software(canvas) {
     h = canvas.height = Math.round(y * sc);
     dirty = true;
     rendered = ctx.createImageData(w, h);
+    resolved=ctx.createImageData(w,h);
     buf = rendered.data;
     Z = new Float32Array(w * h);
     cached = new Uint8ClampedArray(w * h * 4);
@@ -540,7 +571,7 @@ export function software(canvas) {
           if (
             far > 41 ||
             (far > 14 && obj.name === 'vehicle') ||
-            (far > 12 && ['meadow', 'shadow', 'leaf', 'verge', 'padi', 'litter'].includes(obj.name)) ||
+            (far > 12 && ['meadow', 'shadow', 'leaf', 'verge', 'litter'].includes(obj.name)) ||
             (far > 37 && ['solid', 'foliage', 'fronds'].includes(obj.name))
           )
             continue;
@@ -556,9 +587,12 @@ export function software(canvas) {
       Z.set(cachedZ);
     }
     scene.traverseVisible((obj) => {
-      if (obj.isMesh && !obj.userData.fixed) paint(obj);
+      if (obj.isMesh && !obj.userData.fixed && (!obj.frustumCulled || visible.intersectsObject(obj))) paint(obj);
     });
-    ctx.putImageData(rendered, 0, 0);
+    if(effects.natural){
+      canvasResolve(buf,resolved.data,w,h);
+      ctx.putImageData(resolved,0,0);
+    }else ctx.putImageData(rendered,0,0);
   }
   return {
     shadowMap: {},

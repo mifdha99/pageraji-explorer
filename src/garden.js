@@ -1,4 +1,7 @@
-import { mainX, westZ, segments, obstacle, shadeVolume, roadDistance, dist } from './geo';
+import {shrub,frond} from "./botany.js";
+import { localOffset } from './surface';
+import { crown } from './daylight.js';
+import { height, mainX, westZ, segments, obstacle, shadeVolume, roadDistance, dist } from './geo';
 import { root, Plot, rnd, sample, cos, sin, pi, tau, shade } from './kit.js';
 // Each cluster uses a different part of one alpha atlas. Planes stay fixed in
 // world space. Folded wings and staggered depth prevent rotation with the camera.
@@ -24,6 +27,7 @@ function sprig(x, y, z, w, h, angle, lean, cell, tint, fold = 0, tex = 'foliage'
   }
 }
 function bush(x, z, h, red = false, base = 0) {
+  shrub(x,z,h,red,base);
   const angle = rnd(0, pi),
     w = h * rnd(1.09, 1.49);
   shadeVolume(x, z, 0.334 * w, base + h);
@@ -42,8 +46,8 @@ function bush(x, z, h, red = false, base = 0) {
       x,
       base - 0.056,
       z,
-      w,
-      h,
+      w*.83,
+      h*.81,
       a,
       rnd(-0.26, 0.26) * h,
       red ? 2 : 3,
@@ -53,12 +57,15 @@ function bush(x, z, h, red = false, base = 0) {
   }
 }
 function banana(x, z, h) {
+  frond(x,z,h,"banana",0);
+  crown(x, z, h * 0.85, 0.75);
   shadeVolume(x, z, h * 0.524, h);
   const a = rnd(0, pi);
   for (let k = 0; k < 2; k++) {
     const yaw = a + (k * pi) / 2;
     const w = h * rnd(0.81, 1.13);
-    sprig(x, 0, z, w, h * rnd(0.91, 1.06), yaw, rnd(-0.094, 0.094) * h, 1, [1.1, 1.12, 0.97], 0.05 * h);
+    const H=h*rnd(.91,1.06),sway=rnd(-.094,.094)*h;
+    if(dist(x,z)>18)sprig(x,0,z,w*.67,H*.8,yaw,sway,1,[.87,.85,.78],.05*h);
   }
   root.rod([x, 0, z], [x + 0.07, 1.19, z], 0.125, 0.076, '#a59856', 6, 'palm');
   root.ao(x, z, h * 0.77, h * 0.82);
@@ -69,6 +76,7 @@ function tree(x, z, h, detail = true) {
     Z = z + rnd(-0.6, 0.62),
     Y = h * rnd(0.34, 0.458),
     r = h * rnd(0.017, 0.027) * (dist(x, z) < 26 ? 0.648 : 1);
+  crown(X, Z, h * 0.55, 1.4);
   const tone = sample([
     [1.25, 1.18, 1.28],
     [1.38, 1.29, 0.94],
@@ -163,9 +171,11 @@ function palm(x, z, h) {
   root.rod([x, -0.03, z], mid, 0.22, 0.16, '#d9cbbc', 8, 'palm', h * 0.28);
   root.rod(mid, [X, h, Z], 0.16, 0.121, '#c1b7ae', 8, 'palm', h * 0.23);
   const span = Math.min(8.75, h * 0.79);
+  frond(X,Z,h+height(x,z)-height(X,Z),"palm",span);
+  crown(X, Z, span * 0.68, 0.88);
   for (let j = 0; j < 3; j++) {
     const a = (pi * j) / 3;
-    sprig(X, h - span * 0.49, Z, span, span * 0.91, a, 0, 0, [0.76, 0.861, 0.795], 0, 'fronds');
+    sprig(X, h-span*.32, Z, span*.62,span*.61,a,0,0,[.62,.69,.56],0,"fronds");
   }
   for (let j = 0; j < 4; j++)
     root.bulb(X + sin(j * 2) * 0.17, h - 0.26, Z + cos(j * 2) * 0.15, 0.14, 0.185, 0.14, '#677142');
@@ -181,7 +191,12 @@ function cassava(x, z, h) {
   bush(x, z, h - Y, false, Y - 0.117);
   sprig(x, Y - 0.191, z, h * 0.64, h * 0.61, pi * 0.44, 0.083, 0, [0.74, 0.87, 0.58], 0.117);
 }
-const court = (x, z) => z > 26 && z < 39.5 && x > mainX(z) + 1.84 && x < 22;
+const court = (x, z) =>
+  (x>3.8&&x<8.4&&Math.abs(z-westZ(x))<1.93) ||
+  localOffset(x,z)<-.05 ||
+  (x > 0 && x < 8.4 && z < -5.1 && z > -21) ||
+  (x > 65 && x < 75 && z < -459 && z > -476) ||
+  (z > 26 && z < 39.5 && x > mainX(z) + 2.3 && x < 22);
 function sapling(x, z, h) {
   root.rod([x, 0, z], [x + 0.067, h * 0.82, z + 0.25], 0.059, 0.013, '#7d7355', 5);
   for (let i = 0; i < 7; i++) {
@@ -195,7 +210,7 @@ function sapling(x, z, h) {
   root.block(x, z, 0.084, 0.094, h * 0.9);
 }
 export function gardens() {
-  const ok = (x, z, r = 1) => roadDistance(x, z) > r && !obstacle(x, z, Math.min(0.97, r));
+  const ok = (x, z, r = 1) => !court(x,z) && roadDistance(x, z) > r && !obstacle(x, z, Math.min(0.97, r));
   const plant = (x, z, h, fn) => {
     if (ok(x, z, 0.39)) fn(x, z, h);
   };
@@ -254,7 +269,7 @@ export function gardens() {
     [-2, 1.17, 4.49],
     [-4.85, 0.23, 3.87],
     [-0.55, 2.69, 4.37],
-    [4.01, -9.451, 4.08],
+    [13.21, -4.42, 4.74],
     [1.53, -23.62, 4.25],
     [14.29, 2.54, 3.9],
     [15.29, -12.15, 4.1],
@@ -271,16 +286,23 @@ export function gardens() {
   ])
     plant(x, z, h, banana);
   sapling(-3.61, westZ(-3.61) - 3.8, 4.561);
-  sapling(2.83, westZ(2.83) - 3.774, 4.396);
+  sapling(-1.52, westZ(-1.52) - 3.774, 4.396);
   for (let j = 0; j < 26; j++) {
-    const x = rnd(-9.77, 4.85),
+    const x = rnd(-9.77, 1.02),
       z = westZ(x) - rnd(2.81, 3.47);
     bush(x, z, rnd(0.26, 0.595));
   }
   for (let j = 0; j < 195; j++) {
-    const x = rnd(-11.84, 4.67),
-      z = westZ(x) - rnd(2.32, 4.621);
-    sprig(x, -0.045, z, 0.73, rnd(0.234, 0.58), rnd(0, pi), 0.127, 2, [0.58, 0.75, 0.53], 0, 'meadow');
+    const x = rnd(-11.84, 1.28),
+      z = westZ(x) - rnd(2.83, 4.621);
+    // Keep two RNG draws per cluster so the rest of the village stays fixed.
+    const size = rnd(0.225, 0.61), yaw = rnd(0, pi);
+    const lush = 0.81 + 0.19 * sin(1.86*x - 0.96*z);
+    sprig(x, -0.035, z, size*1.68, size*lush, yaw, 0.15*cos(j*2.4), 2,
+      [0.51*lush, 0.72*lush, 0.62*lush], 0.084, 'meadow');
+    if (j % 3 === 0)
+      sprig(x, -0.035, z, size*1.32, size*0.83, yaw + pi/2, -0.07, 2,
+        [0.42, 0.59, 0.51], 0.06, 'meadow');
   }
   for (let j = 0; j < 26; j++) {
     const x = rnd(-8.8, 5.28);
@@ -289,7 +311,7 @@ export function gardens() {
   for (const x of [-0.33, 1.23, 1.91, 2.84]) {
     bush(x, westZ(x) + 2.16, rnd(0.89, 1.319), true, 0.341);
   }
-  for (let z = -24; z < -10.35; z += 0.776) {
+  for (let z = -24; z < -21.4; z += 0.776) {
     bush(mainX(z) - 4.64, z, rnd(1.46, 2.227), false, 0.345);
     bush(mainX(z) - 3.59, z, rnd(0.312, 0.688));
   }
@@ -312,10 +334,10 @@ export function gardens() {
   }
   for (let z = -40; z < 48; z += 0.93) {
     if (z < 2.7 || z > 39.7 || (z > 12.84 && z < 17.561) || (z > 19.5 && z < 23.24))
-      bush(mainX(z) + rnd(2.791, 3.577), z, rnd(0.766, 1.39));
-    if (z < -27.4 || (z > -24.1 && z < -8.47) || (z > -0.021 && z < 35.3)) {
+      bush(mainX(z) + rnd(4.06, 4.57), z, rnd(0.766, 1.39));
+    if (z < -27.4 || (z > -24.1 && z < -21.4) || (z > -0.021 && z < 35.3)) {
       const x = mainX(z) - rnd(3.872, 4.462);
-      if (z > 0 || z < -10.38) cassava(x, z, z < 0 ? rnd(1.67, 2.173) : rnd(2.05, 2.76));
+      if (z > 0 || z < -21.3) cassava(x, z, z < 0 ? rnd(1.67, 2.173) : rnd(2.05, 2.76));
       if (z > 1.1) bush(mainX(z) - 3.461, z, rnd(0.795, 1.27), z < 2, 0.381);
     }
   }
@@ -356,6 +378,7 @@ export function gardens() {
     const x = 5 - i * 0.365;
     for (const s of [-1, 1]) {
       const z = westZ(x) + s * (1.702 + 0.185 * sin(i * 4.251 + s));
+      if (court(x,z)) continue;
       sprig(
         x,
         -0.016,
@@ -374,7 +397,7 @@ export function gardens() {
   for (let i = 0; i < 1710; i++) {
     const m = rnd() < 0.61,
       t = i < 668 ? rnd(-21, 5) : m ? rnd(-108, 108) : rnd(-110, 4);
-    const off = sample([-1, 1]) * (rnd(0.13, 1.73) + (m ? 1.775 : 1.24));
+    const off = sample([-1, 1]) * (rnd(0.13, 1.73) + (m ? 2.25 : 1.24));
     const x = m ? mainX(t) + off : t,
       z = m ? t : westZ(t) + off;
     if (court(x, z) || roadDistance(x, z) < 0.13) continue;
@@ -409,9 +432,11 @@ export function outerGardens() {
     if (!palm) sprig(x, b - h * 0.16, z, w * 0.77, h * 0.53, a + pi * 0.57, 0.47, 0, [0.74, 0.81, 0.74]);
   }
   function clear(x, z) {
+    if (z < -457 && z > -475 && Math.abs(x-70)<8) return false;
     return dist(x, z) > 114 && dist(x, z) < 563 && !obstacle(x, z, 1.45) && roadDistance(x, z) > 1.5;
   }
-  for (let j = 0; j < 2600; j++) {
+  // Distant backdrop. Keep detailed planting close to the roads.
+  for (let j = 0; j < 1300; j++) {
     const x = rnd(-555, 555),
       z = rnd(-555, 555);
     if (!clear(x, z)) continue;
@@ -426,7 +451,7 @@ export function outerGardens() {
       for (const dir of [-1, 1]) {
         const line = (u) => [X - (dz * u * dir) / len, Z + (dx * u * dir) / len];
         const [u, v] = line(half + rnd(0.23, 1.57));
-        if (roadDistance(u, v) < 0.15 || obstacle(u, v, 0.13)) continue;
+        if (court(u,v) || roadDistance(u, v) < 0.15 || obstacle(u, v, 0.13)) continue;
         const angle = rnd(0, pi);
         sprig(u, -0.01, v, rnd(0.58, 1.56), rnd(0.15, 0.65), angle, 0.18, 2, [0.6, 0.68, 0.54], 0, 'meadow');
         const [a, b] = line(half + rnd(2.2, 5.67));
@@ -442,47 +467,72 @@ export function outerGardens() {
       }
     }
   }
+  // Stagger canopy, young bananas and understorey along the road corridors.
+  // Overlapping roadside belts share one spacing grid. Behind the first
+  // two rows the lower foliage uses two crossed planes per clump.
+  const occupied=new Set();
+  for (const {x,z,dx,dz,len,half,idx} of segments) {
+    for(const dir of [-1,1])for(let band=0;band<(idx<2?5:4);band++){
+      const spacing=[4.3,5.4,6.3,7.8,9.1][band];
+      for(let t=rnd(.1,spacing);t<len;t+=spacing*rnd(.76,1.15)){
+        const along=t/len, off=dir*(half+[4.4,9.9,16.8,25.6,37][band]+rnd(-1.7,1.7))/len;
+        const u=x+dx*along-dz*off, v=z+dz*along+dx*off;
+        if(dist(u,v)>539 || court(u,v) || roadDistance(u,v)<2.42 || obstacle(u,v,1.48))continue;
+        if((u>-25 && u<23 && v>-32 && v<39) && band===0)continue;
+        const cell=Math.floor(u/3.88)*4096+Math.floor(v/3.88);
+        if(occupied.has(cell))continue;
+        occupied.add(cell);
+        const h=rnd(6.9,12.4)+band*1.16;
+        if(band<2 && rnd()<.26)banana(u,v,rnd(3.2,5.6));
+        else{
+          canopy(u,v,h);
+          if(dist(u,v)<137)crown(u,v,h*.45,.57);
+        }
+        // A low layer closes gaps under the taller tree crowns.
+        const count=band===0?3:2;
+        for(let j=0;j<count;j++){
+          const px=u+rnd(-2.41,2.41),pz=v+rnd(-2.41,2.41);
+          if(court(px,pz)||obstacle(px,pz,.59)||roadDistance(px,pz)<1.48)continue;
+          const a=rnd(0,pi),size=rnd(1.5,3.2)+.5*band;
+          const tint=shade([.73,.86,.73],rnd(.67,1.06));
+          const cell=sample([0,1,3,3]);
+          for(const yaw of [a,a+pi/2])sprig(px,-.067,pz,size*1.45,size,yaw,
+            .16,cell,tint,band===0?.16:0);
+        }
+      }
+    }
+  }
+
 }
 
-// Estimated paddies in open spaces. Rows stop before the independent road
-// corridor and house footprints, regardless of the planting seed.
-export function ricePlots() {
-  for (let x = -520; x <= 520; x += 14)
-    for (let z = -520; z <= 520; z += 14) {
-      if (dist(x, z) > 536 || (x < 49 && dist(x, z) < 120)) continue;
-      if (x < 292 && sin(x * 0.031) + cos(z * 0.025) < 0.23) continue;
-      const gap = roadDistance(x, z);
-      if (gap < 10.25 || gap > 38 || obstacle(x, z, 9.72)) continue;
-      const hue = sample([
-        [0.7, 0.81, 0.52],
-        [0.6, 0.8, 0.61],
-        [0.75, 0.91, 0.72],
-        [0.87, 0.82, 0.62],
-      ]);
-      const maturation = rnd(0.77, 1.12);
-      const a = rnd(-0.24, 0.22);
-      for (let i = -4; i <= 4; i++)
-        for (let j = -5; j <= 5; j++) {
-          const px = x + i * 1.47 + rnd(-0.09, 0.09),
-            pz = z + j * 1.225 + rnd(-0.074, 0.074);
-          const h = maturation * rnd(0.86, 1.12);
-          sprig(
-            px,
-            -0.081 * h,
-            pz,
-            1.92,
-            h,
-            a + ((i + j) % 2) * pi * 0.42,
-            rnd(0.09, 0.26),
-            0,
-            shade(hue, rnd(0.68, 0.88)),
-            0,
-            'padi',
-          );
-        }
+// Only a light understorey is needed between the dense roadside belts.
+// A jittered grid prevents long, straight bare sightlines in the gaps.
+export function orchardGaps(){
+  for(let i=-536;i<536;i+=9)for(let j=-536;j<536;j+=9){
+    const x=i+rnd(-3.5,3.5),z=j+rnd(-3.5,3.5);
+    if(dist(x,z)>540||court(x,z)||roadDistance(x,z)<26||obstacle(x,z,1.7))continue;
+    const yaw=rnd(0,pi),h=rnd(4.7,9.1),tint=shade([.63,.75,.68],rnd(.83,1.14));
+    const cell=rnd()<.31?1:0;
+    for(const a of [yaw,yaw+pi/2])sprig(x,-.09,z,h*1.28,h,a,.27,cell,tint);
+    const u=x+3.6,v=z+rnd(-4,4);
+    if(!obstacle(u,v,.64)&&!court(u,v))
+      for(const a of [yaw,yaw+pi/2])sprig(u,-.075,v,5.3,h*.45,a,.19,3,[.71,.79,.69]);
+  }
+}
+
+function roadsidePlanting() {
+  for (const [a,b] of [[-102,-55],[-225,-165],[-330,-301],[92,121]]) {
+    for(let z=a;z<b;z+=.88) for(const side of [-1,1]){
+      const x=mainX(z)+side*rnd(3.57,4.42);
+      if(court(x,z)||obstacle(x,z,.48) || roadDistance(x,z)<1.08) continue;
+      if(rnd()<.06) tree(x,z,rnd(7.1,11.9),false);
+      else if(rnd()<.09) banana(x,z,rnd(2.69,4.7));
+      else bush(x,z,rnd(.72,1.85));
     }
+  }
 }
 export function plantEdges() {
+  roadsidePlanting();
   for (const { x, z, len, dx, dz, half } of segments) {
     const yaw = Math.atan2(-dz, dx);
     for (let at = 0; at < len; at += rnd(1.27, 2.37)) {
@@ -497,7 +547,7 @@ export function plantEdges() {
         if (court(sx, sz) || roadDistance(sx, sz) < 0.14 || obstacle(sx, sz, 0.18)) continue;
         const h = rnd(0.14, 0.54),
           clump = rnd();
-        if (clump > 0.56) {
+        if (clump > 0.56 && localOffset(...p.xz(0,side*(depth+.48)))>-.025) {
           const w = rnd(0.68, 1.56),
             v = depth * side;
           p.face(
@@ -518,15 +568,20 @@ export function plantEdges() {
         for (let k = 0; k < (nearby ? 5 : 3); k++) {
           const d = depth + (0.53 * k) / 3;
           const [px, pz] = p.xz(rnd(-0.61, 0.61), side * d);
-          if (roadDistance(px, pz) < 0.12 || obstacle(px, pz, 0.17)) continue;
+          if (court(px,pz) || roadDistance(px, pz) < 0.12 || obstacle(px, pz, 0.17)) continue;
+          // A clump may be wider than its anchor. Keep the entire card
+          // outside the water and the concrete lip.
+          const [ax,az]=p.xz(0,side*(d+.30));
+          const [bx,bz]=p.xz(0,side*(d-.30));
+          if(localOffset(ax,az)<-.025||localOffset(bx,bz)<-.025)continue;
           const high = h * rnd(0.67, 1.28) * (k === 0 ? 0.68 : 1);
           const weed = k > 0 && clump < 0.27;
           sprig(
             px,
             -high * (weed ? 0.15 : 0.061),
             pz,
-            high * (weed ? 1.6 : 1.46),
-            high,
+            high * (weed ? 1.21 : 1.06),
+            high*.71,
             yaw + rnd(-1.34, 1.34),
             high * rnd(-0.13, 0.12),
             weed ? 2 : 1,
@@ -537,7 +592,7 @@ export function plantEdges() {
         }
         if (clump > 0.83) {
           const [px, pz] = p.xz(0, side * rnd(half + 1.26, half + 2.27));
-          if (roadDistance(px, pz) < 0.95 || obstacle(px, pz, 0.79)) continue;
+          if (court(px,pz) || roadDistance(px, pz) < 0.95 || obstacle(px, pz, 0.79)) continue;
           const h = rnd(0.94, 2.12);
           root.ao(px, pz, h * 0.87, h * 0.83, 0.022);
           for (let j = 0; j < 2; j++)

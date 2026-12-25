@@ -56,7 +56,7 @@ material('cement', { map: imageMap('beton') });
 material('litter', { map: imageMap('serasah') });
 const grasses = imageMap('pematang');
 grasses.anisotropy = 1;
-for (const id of ['padi', 'verge']) material(id, { map: grasses, alphaTest: 0.46 }, true);
+material('verge', { map: grasses, alphaTest: 0.46 }, true);
 // Atlases keep nearby window frames, doors, walls and planting in the same draw calls.
 material('teras', { map: imageMap('teras') });
 // Only canopy and large leaves receive dynamic lighting. The smallest tufts use prelit colour.
@@ -282,6 +282,35 @@ export function shade(color, k = 1) {
 }
 const boxGeo = new T.BoxGeometry(),
   icoGeo = new T.IcosahedronGeometry(1, 0);
+const smoothStone=new T.IcosahedronGeometry(1,1);
+// Reuse the 24 face vertices on a box. Inset each face in its own plane,
+// then stitch twelve bevel strips and close the eight corner triangles.
+// Shared edge normals give plaster, timber and cast concrete rounded highlights.
+const rimIndices=(()=>{
+  const p=boxGeo.attributes.position,n=boxGeo.attributes.normal;
+  const result=Array.from(boxGeo.index.array),vertices=[],corners=[];
+  for(let i=0;i<24;i++){
+    const v=new T.Vector3().fromBufferAttribute(p,i),axis=new T.Vector3().fromBufferAttribute(n,i);
+    const key=+(v.x>0)+2*(v.y>0)+4*(v.z>0);
+    (corners[key]??=[]).push(i);
+    vertices.push(v.multiplyScalar(.82).addScaledVector(axis,.09));
+  }
+  function tri(a,b,c){
+    const A=vertices[a],ab=vertices[b].clone().sub(A),ac=vertices[c].clone().sub(A);
+    if(ab.cross(ac).dot(A)<0)result.push(a,c,b);
+    else result.push(a,b,c);
+  }
+  for(let k=0;k<8;k++){
+    tri(...corners[k]);
+    for(let axis=0;axis<3;axis++){
+      if(k&(1<<axis))continue;
+      const pair=q=>corners[q].filter(i=>!n.getComponent(i,axis));
+      const [a,b]=pair(k),[c,d]=pair(k|(1<<axis));
+      tri(a,b,d);tri(a,d,c);
+    }
+  }
+  return result;
+})();
 export const meshes = [];
 // Bake the static scenery once, per material and neighbourhood. Grouping by
 // neighbourhood allows frustum culling even on mobile WebGL implementations.
@@ -298,6 +327,7 @@ export function flush(scene) {
     const m = new T.Mesh(g, mats[b.name]);
     m.castShadow = ![
       'asphalt',
+      'stream',
       'gravel',
       'shadow',
       'grass',
@@ -305,7 +335,6 @@ export function flush(scene) {
       'meadow',
       'litter',
       'verge',
-      'padi',
       'pools',
       'bulbs',
       'cracks',
@@ -320,7 +349,7 @@ export function flush(scene) {
 }
 function batch(name, x, z) {
   const sz =
-    name === 'verge' || name === 'padi' || name === 'litter'
+    name === 'verge' || name === 'litter'
       ? 23
       : name === 'far'
         ? 999
@@ -418,27 +447,31 @@ export class Plot {
     const b = batch(key, ...this.xz(x, z)),
       i = b.v.length / 3,
       g = boxGeo.attributes;
+    const thin=Math.min(w,h,d);
+    const nearby=Math.abs(this.x)<132&&Math.abs(this.z)<142;
+    const r=thin>.018&&(nearby||thin>.19&&Math.abs(this.x)<88)?
+        Math.min(.22*thin,thin>.58?.065:.032):0;
     const base = shade(color),
-      low = shade(base, y <= h * 0.52 ? 0.72 : 0.94);
+      low = shade(base, y <= h * 0.52 ? 0.64 : 0.91);
     for (let k = 0; k < 24; k++) {
       const u = g.position.getX(k),
         v = g.position.getY(k),
         q = g.position.getZ(k);
       this.vertex(
         b,
-        x + u * w,
-        y + v * h,
-        z + q * d,
+        x + u * (w - (k<8?0:2*r)),
+        y + v * (h - (k>=8&&k<16?0:2*r)),
+        z + q * (d - (k>=16?0:2*r)),
         v < 0 ? low : base,
         (g.uv.getX(k) * (k < 8 ? d : w)) / tile,
         (g.uv.getY(k) * (k >= 8 && k < 16 ? d : h)) / tile,
       );
     }
-    for (const k of boxGeo.index.array) b.i.push(i + k);
+    for (const k of r?rimIndices:boxGeo.index.array) b.i.push(i + k);
   }
   bulb(x, y, z, w, h, d, color, key = 'leaf', jitter = 0.08) {
     const b = batch(key, ...this.xz(x, z)),
-      g = icoGeo.attributes.position,
+      g = (Math.max(w,h,d)>.067 && Math.hypot(this.x+x,this.z+z)<102 ? smoothStone : icoGeo).attributes.position,
       i = b.v.length / 3;
     const c = shade(color),
       j = rnd(-1, 1);
@@ -452,6 +485,8 @@ export class Plot {
     }
   }
   rod(a, b, r, q, color, n = 6, key = 'solid', repeat = 1) {
+    if(n>=5 && Math.max(r,q)>=.041 && Math.abs(this.x+a[0])<95 && Math.abs(this.z+a[2])<123)
+      n=Math.max(n,Math.max(r,q)>.085?14:10);
     const dir = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
     const A = new T.Vector3(Math.abs(dir.x) < 0.8 ? 1 : 0, Math.abs(dir.x) < 0.8 ? 0 : 1, 0)
       .cross(dir)

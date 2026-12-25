@@ -1,4 +1,6 @@
 // Audio starts only after explicitly tapping the loudspeaker.
+import { effects } from './optics.js';
+import { assets } from './config';
 import { roadDistance } from './geo';
 let wetness = 0,
   night = false,
@@ -40,6 +42,7 @@ export async function toggleAudio() {
     rainGain = ac.createGain();
     rainGain.gain.value = 0;
     hiss('bandpass', 2350, rainGain);
+    setupVillage();
   }
   active = !active;
   if (active) {
@@ -70,15 +73,20 @@ function impact(t, type, hz, level, duration) {
 export function soundStep(travel, player) {
   if (!active || !ac) return;
   const t = ac.currentTime;
-  steps += travel;
+  const range=Math.hypot(player.x-4.5,player.z+9.05);
+  market.gain.setTargetAtTime(effects.life&&!night?.95/(1+.018*range*range):0,t,.28);
+  if(player.airborne)return;
+  if(player.riding)steps += travel;else steps=0;
   const run = player.speed > 2.2;
-  const stride = run ? 1.28 : 0.7;
-  if (steps >= stride) {
-    steps %= stride;
+  if (player.riding && steps>=.54) {
+    steps%=.54;
+    impact(t,'highpass',2600,.014,.044);
+    if(roadDistance(player.x,player.z)>.08) impact(t,'bandpass',740,.085,.11);
+  } else if (!player.riding && player.footfall) {
     const gap = roadDistance(player.x, player.z);
     const grass = gap > 0.69,
       gravel = gap > 0.03 && !grass;
-    const scale = run ? 1.12 : 1;
+    const scale = player.prone>.5?.2:player.duck>.5?.53:run ? 1.12 : 1;
     const roll = 0.87 + 0.25 * Math.random();
     impact(t, 'lowpass', (grass ? 252 : 394) * roll, scale * (grass ? 0.265 : 0.41), 0.151);
     if (grass || gravel)
@@ -108,7 +116,7 @@ export function soundStep(travel, player) {
       v.disconnect();
     };
   }
-  if (!quiet && t > lastBird) {
+  if (!hasMorning && !quiet && t > lastBird) {
     lastBird = t + 2.7 + Math.random() * 6;
     const pitch = 1950 + 1400 * Math.random();
     for (let i = 0; i < 3; i++) {
@@ -136,6 +144,9 @@ export function weatherAudio(c, thunder = false) {
   if (!active || !ac) return;
   const t = ac.currentTime;
   wetness = c.water;
+  const dusk=Math.min(1,1.55*c.gold+.39*c.water);
+  morning.gain.setTargetAtTime(effects.life?(.86-.55*c.rain)*c.day*(1-.8*dusk):0,t,.8);
+  evening.gain.setTargetAtTime(effects.life?dusk*(1-.64*c.rain)*(.28+.74*c.day):0,t,.6);
   night = c.night > 0.48 && c.rain < 0.16;
   quiet = c.night > 0.3 || c.rain > 0.28;
   const rain = c.rain * 0.225,
@@ -154,4 +165,55 @@ export function weatherAudio(c, thunder = false) {
       vol.disconnect();
     };
   }
+}
+
+// Daytime field ambience crossfades into procedural crickets and weather.
+// A two-harmonic engine follows wheel speed and distance to the closest rider.
+let morning,hasMorning=false,motor,panNode,bass,combustion;
+let evening,radio,radioPan,market;
+function loopBed(path,sink){
+  fetch(path).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).then(buf=>{
+    const channel=ac.createBufferSource();
+    channel.buffer=buf;channel.loop=true;channel.connect(sink);channel.start();
+  }).catch(()=>{});
+}
+export function passingRadio(power,pan){
+  if(!active||!radio)return;
+  radio.gain.setTargetAtTime(effects.life?power*1.23:0,ac.currentTime,.18);
+  radioPan?.pan.setTargetAtTime(Math.max(-.94,Math.min(.94,pan)),ac.currentTime,.09);
+}
+function setupVillage(){
+  market=ac.createGain();market.gain.value=0;market.connect(gain);
+  loopBed(assets('warung.mp3'),market);
+  evening=ac.createGain();evening.gain.value=0;evening.connect(gain);
+  radio=ac.createGain();radio.gain.value=0;
+  radioPan=ac.createStereoPanner?.();
+  if(radioPan){radio.connect(radioPan);radioPan.connect(gain);}else radio.connect(gain);
+  loopBed(assets('senja.mp3'),evening);
+  loopBed(assets('radio.mp3'),radio);
+  morning=ac.createGain();morning.gain.value=0;morning.connect(gain);
+  fetch(assets('pagi.mp3')).then(r=>r.arrayBuffer()).then(buf=>ac.decodeAudioData(buf)).then(buf=>{
+    const channel=ac.createBufferSource();
+    channel.buffer=buf;channel.loop=true;
+    channel.connect(morning);channel.start();hasMorning=true;
+  }).catch(()=>{hasMorning=false;});
+  motor=ac.createGain();motor.gain.value=0;
+  panNode=ac.createStereoPanner?.();
+  if(panNode){motor.connect(panNode);panNode.connect(gain);}
+  else motor.connect(gain);
+  const filter=ac.createBiquadFilter();
+  filter.type='lowpass';filter.frequency.value=320;filter.connect(motor);
+  bass=ac.createOscillator();bass.type='triangle';bass.connect(filter);bass.start();
+  combustion=ac.createOscillator();combustion.type='sawtooth';
+  const high=ac.createGain();high.gain.value=.29;
+  combustion.connect(high);high.connect(filter);combustion.start();
+}
+export function passing(power,pan,speed){
+  if(!active||!motor)return;
+  const t=ac.currentTime;
+  motor.gain.setTargetAtTime(.21*power,t,.16);
+  panNode?.pan.setTargetAtTime(Math.max(-.95,Math.min(.95,pan)),t,.13);
+  const hz=46+speed*5.9+1.7*Math.sin(4.3*t);
+  bass.frequency.setTargetAtTime(hz,t,.13);
+  combustion.frequency.setTargetAtTime(hz*2.013,t,.15);
 }

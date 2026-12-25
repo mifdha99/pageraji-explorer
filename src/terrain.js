@@ -1,3 +1,4 @@
+import { roadHalf, roadDrop } from './section';
 import * as T from 'three';
 import { mats, meshes } from './kit.js';
 import { extent, pitchM, slopeAt, cuts, subdivided, localOffset } from './surface';
@@ -58,8 +59,9 @@ function strip({ path, width }, id) {
       len = dist(u - x, v - z);
     return { x: (z - v) / len, z: (u - x) / len, len };
   });
+  const shoulderWidth = id === 0 ? .34 : .52;
   const crown = [
-    -half - 0.52,
+    -half - shoulderWidth,
     -half,
     -half + 0.135,
     -half * 0.69,
@@ -71,7 +73,7 @@ function strip({ path, width }, id) {
     half * 0.69,
     half - 0.135,
     half,
-    half + 0.52,
+    half + shoulderWidth,
   ];
   const tint = [0.45, 0.79, 1.02, 0.91, 0.79, 0.94, 0.99, 0.9, 0.79, 0.92, 0.99, 0.74, 0.46];
   const y = id === 0 ? 0.042 : id === 1 ? 0.039 : 0.034 - id * 0.00034;
@@ -80,7 +82,7 @@ function strip({ path, width }, id) {
   for (let i = 0; i < normals.length; i++) {
     const [x, z] = path[i],
       n = normals[i];
-    const count = Math.ceil(n.len / (id < 2 ? 1.15 : 1.89));
+    const count = Math.ceil(n.len / (id===1?.38:id===0?.89:1.89));
     for (let j = i ? 1 : 0; j <= count; j++) {
       const t = j / count,
         l = total + n.len * t;
@@ -94,10 +96,14 @@ function strip({ path, width }, id) {
       }
       const X = x + n.z * n.len * t,
         Z = z - n.x * n.len * t;
-      const pt = (u, v = 0, h = y) => [X + a * u + n.z * v, h, Z + b * u - n.x * v];
+      const edgeWidth=roadHalf(id,half,X,Z);
+      const pt = (u, v = 0, h = y) => [X + a * u + n.z * v, h-roadDrop(id,u,edgeWidth), Z + b * u - n.x * v];
       const row = crown.map((u, k) => {
         const shoulder = k <= 2 || k >= 10;
-        const p = u + rnd(-1, 1) * (shoulder ? 0.054 : 0.031) + 0.041 * sin(l * 0.91 + k * 0.065);
+        const edge = k===0 || k===12;
+        const p = u+(edgeWidth-half)*Math.max(-1,Math.min(1,u/half))+
+          rnd(-1,1)*(edge?.064:shoulder?.024:.031)+.023*sin(l*.91+k*.065)+
+          (edge?Math.sign(u)*.056*cos(l*.57+k):0);
         const tone =
           (0.98 + 0.055 * sin(0.86 * l + u) + 0.041 * cos(l * 0.36 - u * 3.9) + rnd(-0.034, 0.034)) * tint[k];
         return { u: p, l, point: pt(p), color: shade(base, tone) };
@@ -119,7 +125,7 @@ function strip({ path, width }, id) {
       // Small, uneven aggregates at the boundary where gravel meets bitumen.
       if (prev && dist(X, Z) < 121)
         for (const side of [-1, 1]) {
-          const edge = side * half;
+          const edge = side * edgeWidth;
           for (let g = 0; g < 7; g++) {
             const along = (-g * n.len) / (count * 7),
               deep = rnd(0.02, 0.105);
@@ -138,7 +144,7 @@ function strip({ path, width }, id) {
           }
         }
       // Broken seams, tiny stones and patchy shoulder aggregate at real scale.
-      if (rnd() < 0.105 && j > 0) {
+      if (rnd() < (id === 0 ? 0.021 : 0.105) && j > 0) {
         let u = rnd(-0.72, 0.72) * half,
           v = -0.65;
         const slope = rnd(-0.4, 0.4);
@@ -176,7 +182,7 @@ function strip({ path, width }, id) {
       if (l > lamp) {
         lamp = l + 36;
         if (dist(X, Z) > 137) {
-          const [px, , pz] = pt(half + 0.68);
+          const [px, , pz] = pt(edgeWidth + 1.42);
           if (roadDistance(px, pz) > 0.28 && !obstacle(px, pz, 0.4)) {
             const pole = new Plot(px, pz, Math.atan2(-n.x, -n.z));
             pole.post(0, 0, 0.102, 6.2, '#928473', 6);
@@ -240,12 +246,13 @@ export function ground(scene) {
   material('cracks');
   soil(scene);
   // Small tiles follow the actual cross-section instead of putting a
-  // dark rectangle on flat turf. Batch each 4 m tile to cull it independently.
+  // dark rectangle on flat turf. Batch nearby 4 m subtiles to reduce
+  // draw calls, keeping the original diagonal and shared edge heights.
+  const blocks=new Map();
   for (const { x, z, n, step } of cuts) {
-    const v = [],
-      color = [],
-      uv = [],
-      index = [];
+    const key=Math.floor(x/16)*2048+Math.floor(z/16);
+    if(!blocks.has(key))blocks.set(key,{v:[],color:[],uv:[],index:[]});
+    const {v,color,uv,index}=blocks.get(key),start=v.length/3;
     for (let j = 0; j <= n; j++)
       for (let i = 0; i <= n; i++) {
         const X = x + i * step,
@@ -261,9 +268,11 @@ export function ground(scene) {
           m * (1.33 - wet * 0.94 - dry * 0.26),
           m * (0.97 - wet * 0.56 - dry * 0.06),
         );
-        const k = j * (n + 1) + i;
+        const k = start+j * (n + 1) + i;
         if (i < n && j < n) index.push(k, k + n + 1, k + 1, k + n + 1, k + n + 2, k + 1);
       }
+  }
+  for(const {v,color,uv,index} of blocks.values()){
     const g = new T.BufferGeometry();
     for (const [key, array, stride] of [
       ['position', v, 3],

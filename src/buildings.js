@@ -1,6 +1,8 @@
 import { mainX, westZ, originalCount, homes, schools, dist } from './geo';
 import { root, Plot, sample, rnd, pi, cos, sin, shade, wall, panel, lamplight } from './kit.js';
 
+import { pot } from './porch.js';
+import { route85 } from './gedong.js';
 import { contourHouse } from './outline.js';
 import { specialHouse } from './houses.js';
 import { regionalHeight } from './surface';
@@ -114,10 +116,16 @@ function house(b) {
   const skirting = tk ? '#4e8065' : '#877461';
   for (let i = 0; i <= count; i++) {
     const X = (w - 0.45) * (i / count - 0.5);
-    p.box(X, (base + h) / 2 - 0.08, f - 0.16, 0.2, h - base - 0.09, 0.22, col);
+    if((id%3)!==2){
+      for(const [a,b,r0,r1] of [[base+.66,base+.81,.146,.106],[base+.81,h-.45,.106,.092],
+        [h-.45,h-.37,.092,.133],[h-.37,h-.29,.134,.14]]){
+        p.rod([X,a,f-.16],[X,b,f-.16],r0,r1,col,14);
+      }
+    }else p.box(X, (base + h) / 2 - 0.08, f - 0.16, 0.2, h - base - 0.09, 0.22, col);
     p.box(X, base + 0.34, f - 0.16, 0.28, 0.68, 0.3, skirting);
     p.box(X, base + 0.697, f - 0.16, 0.32, 0.095, 0.36, '#d7c9b4');
     p.box(X, h - 0.36, f - 0.16, 0.28, 0.24, 0.34, frame);
+    if(wide && i!==0 && (i+id)%2===0)pot(p,X-.49,base+.02,f-.47,.365,id%4);
     if (i === count) continue;
     const mid = (w - 0.45) * ((i + 0.5) / count - 0.5);
     if (wide) {
@@ -234,7 +242,7 @@ function junction() {
   const angle = pi / 2 - 0.132;
   // Short returns flanking the lane, then a fieldstone embankment. The
   // opposite bank of the lane stays open: a depression cut into the terrain.
-  for (const z of [-5.15, 0.65, -101]) {
+  for (const z of [0.65, -101]) {
     for (const sign of z === -101 ? [1, -1] : [1]) {
       const p = new Plot(mainX(z) - 2.547 * sign, z, angle);
       const len = z === -101 ? 2.18 : 1.71;
@@ -245,7 +253,7 @@ function junction() {
     }
   }
   for (const [a, b] of [
-    [-24.5, -7.44],
+    [-24.5, -11.95],
     [0.08, 35.3],
   ]) {
     const n = Math.ceil((b - a) / 1.34);
@@ -304,7 +312,7 @@ function junction() {
   // Tapered open court. The rear wing is visible through a side passage.
   for (let i = 0; i < 36; i++) {
     const z = 26.004 + 0.38 * i;
-    const start = mainX(z) + Math.max(2.01, 2.184 + Math.abs(z - 33) * 0.418 + rnd(-0.24, 0.24));
+    const start = mainX(z) + Math.max(2.3, 2.36 + Math.abs(z - 33) * 0.418 + rnd(-0.24, 0.24));
     const end = z < 32 ? 21.93 : 14.23;
     const row = new Plot((end + start) / 2, z);
     const W = (end - start) / 2;
@@ -393,6 +401,7 @@ export function buildings() {
   homes.slice(0, originalCount).forEach(house);
   fence();
   junction();
+  route85();
 }
 export function utilities() {
   const sequences = [

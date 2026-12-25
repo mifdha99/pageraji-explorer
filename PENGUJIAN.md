@@ -1,3 +1,19 @@
+# Pageraji Senja · 26 Desember 2026
+
+Build TypeScript dan Vite berhasil. Sebanyak **32 tes** lulus. Enam tes gerak memeriksa delapan arah gerak, arah kamera saat menengok, gravitasi dan pendaratan, perubahan postur, pijakan pada rig serta batas penanda peta.
+
+Satu uji tambahan memastikan mobil mengerem di depan pemain dan berangkat kembali. Adegan senja diperiksa dengan Canvas CPU dan WebGL 2 melalui perender perangkat lunak. Tangkapan layar WebGL pada resolusi 3840 × 2160 memakai kualitas Tinggi dan antarmuka disembunyikan. Video contoh merekam mode sentuh melalui jalur Canvas dengan suara permainan.
+
+Pengujian Chromium memakai emulasi sentuhan dan Canvas CPU. Kontrol diperiksa pada 393 × 852 dan 852 × 393. Tampilan kecil juga diperiksa pada 568 × 320. Belum diuji pada perangkat Android fisik. Kecepatan bingkai di ponsel dan perilaku input produsen tertentu dapat berbeda.
+
+- `node tests/recording.mjs` memeriksa penghapusan kompas, tombol mata dicoret, gerak dan kamera dua jempol saat tampilan bersih, jongkok, ketuk dua kali, H, Esc, jarak tujuan di bawah minimap, serta adegan pembuka tanpa tombol. Jalankan dengan server di port 8384 atau setel `APP_URL` ke HTML mandiri.
+- `controls` memeriksa geser kanan, joystick mengambang pada sentuhan kedua, kunci lari, menengok sambil bergerak, berhenti, jongkok, tiarap, lompat serta pasang dan hapus tujuan.
+- `touch` memeriksa dua jempol, sprint 4,50 m/s, reset dan tata letak mendatar. `ride` memeriksa potret, naik sepeda, mengayuh dan mengerem.
+- `desktop` memeriksa berjalan, Shift, putar kamera, pindah lokasi dan batas area.
+- Untuk mengulang, jalankan `npm test`. Sajikan folder docs di port 8384 dan jalankan `node tests/browser.mjs controls`. Ulangi dengan mode yang diinginkan. Gunakan `CHROME_PATH` bila perlu. `APP_URL` menerima alamat HTML mandiri untuk mode controls dan ride.
+
+Catatan di bawah merupakan arsip versi sebelumnya dan sebagian rute maupun nilai pengujiannya telah berubah.
+
 # Pengujian Pageraji 500 m · 25 Desember 2026
 
 [Mainkan](https://mifdha99.github.io/pageraji-explorer/) · [Panduan](README.md) · [Arsip tampilan terdahulu](screenshots/)

@@ -1,7 +1,10 @@
+import { locomotion } from './locomotion';
+import { bicycle } from './bicycle.js';
+import { portrait } from './portrait.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assets, settings } from './config';
-import { clamp } from './geo';
+import { clamp,groundY } from './geo';
 import { canvasMap, imageMap } from './kit.js';
 import type { Explorer } from './controller';
 import { slopeAt } from './surface';
@@ -14,6 +17,11 @@ export async function avatar() {
     const file = await new GLTFLoader().parseAsync(await res.arrayBuffer(), '');
     const model = file.scene,
       mixer = new T.AnimationMixer(model);
+    const head=model.getObjectByName('Head')!;
+    const pedestrian=model.clone(true);
+    const hair=portrait(head);
+    const bike=bicycle(model);
+    const poseBody=locomotion(model);
     const cloth = imageMap('kain');
     model.traverse((o) => {
       if (o instanceof T.Mesh) {
@@ -33,7 +41,13 @@ export async function avatar() {
       chest = model.getObjectByName('Chest')!;
     const upZ = new T.Vector3(0, 0, 1),
       normal = new T.Vector3();
-    const originalChest = chest.quaternion.clone();
+    // AnimationMixer caches unchanged values. Restore the sampled skeleton
+    // before evaluating a new frame so IK never leaks into the next pose.
+    const pose=['Pelvis','Chest','Head',...['L','R'].flatMap(s=>
+      ['Thigh','Calf','Shoe','UpperArm','Forearm'].map(n=>n+s))].map(n=>{
+        const bone=model.getObjectByName(n)!;
+        return {bone,q:bone.quaternion.clone(),pos:bone.position.clone()};
+      });
     let slope = slopeAt(0, 0);
     const [idle, walk, run] = ['Idle', 'Walk', 'Run'].map((name) =>
       mixer.clipAction(T.AnimationClip.findByName(file.animations, name)!).play(),
@@ -73,7 +87,7 @@ export async function avatar() {
     const pen = (ink.image as HTMLCanvasElement).getContext('2d', { willReadFrequently: true })!;
     const paths: [string[], number][] = [
       [['Pelvis', 'Chest', 'Head'], 16],
-      [['Rucksack', 'Chest'], 19],
+
       [['Head'], 13],
     ];
     for (const side of ['L', 'R']) {
@@ -90,7 +104,8 @@ export async function avatar() {
     let previous = -1;
     let sx = 0.84,
       sz = 0.4;
-    function shadows(direction: T.Vector3, intensity: number) {
+    function shadows(direction: T.Vector3, intensity: number, day: number) {
+      daylight=.16+.84*day;
       silhouette.material.opacity = 0.38 * intensity;
       const x = direction.x / Math.max(0.85, direction.y),
         z = direction.z / Math.max(0.85, direction.y);
@@ -102,7 +117,7 @@ export async function avatar() {
       project();
     }
     function project() {
-      if (current < 0.02 && previous >= 0 && previous < 0.02) return;
+      if (current < 0.02 && previous >= 0 && previous < 0.02 && !poseChanged) return;
       previous = current;
       root.updateMatrixWorld(true);
       pen.clearRect(0, 0, 128, 128);
@@ -115,8 +130,8 @@ export async function avatar() {
         nodes.forEach((n, i) => {
           v.setFromMatrixPosition(n.matrixWorld).sub(root.position);
           const extra = n.name === 'Head' ? 0.155 : 0;
-          const x = 64 + 40 * (v.x - sx * (v.y + extra - 0.88)),
-            y = 64 + 40 * (v.z - sz * (v.y + extra - 0.88));
+          const x = 64 + 40 * (v.x - sx * (v.y + elevation + extra - 0.88)),
+            y = 64 + 40 * (v.z - sz * (v.y + elevation + extra - 0.88));
           if (i) pen.lineTo(x, y);
           else {
             pen.moveTo(x, y);
@@ -125,12 +140,33 @@ export async function avatar() {
         });
         pen.stroke();
       }
+      if(bike.vehicle.visible){
+        // Project both rolling rims and the fork onto the same shadow plane.
+        pen.lineWidth=1.9;
+        const mark=(y:number,z:number,start=false)=>{
+          v.set(0,y,z).applyMatrix4(bike.vehicle.matrixWorld).sub(root.position);
+          const u=64+40*(v.x-sx*(v.y-.88)),w=64+40*(v.z-sz*(v.y-.88));
+          if(start)pen.moveTo(u,w);else pen.lineTo(u,w);
+        };
+        pen.beginPath();
+        for(const z of [-.535,.55])for(let j=0;j<=24;j++){
+          const a=j*Math.PI/12;
+          mark(.345+.317*Math.sin(a),z+.317*Math.cos(a),!j);
+        }
+        mark(.345,.55,true);mark(.306,.05);mark(.69,-.43);mark(.345,-.535);
+        mark(.345,.55,true);mark(.74,.16);mark(.78,-.4);mark(.96,-.43);
+        pen.stroke();
+      }
       ink.needsUpdate = true;
     }
-    let current = 0;
+    let poseChanged=true, oldPose=0, elevation=0;
+    let current = 0, stride=0, turn=0, daylight=1;
     function update(p: Explorer, dt: number, hide: boolean) {
       if (root.position.x !== p.x || root.position.z !== p.z) {
         slope = slopeAt(p.x, p.z);
+        // Limit cross-slope roll at the lip of a channel.
+        slope.x=clamp(slope.x,-.18,.18);
+        slope.z=clamp(slope.z,-.18,.18);
         contact.quaternion.setFromUnitVectors(upZ, normal.set(-slope.x, 1, -slope.z).normalize());
         align.setFromUnitVectors(upright, normal);
         silhouette.quaternion.copy(contact.quaternion);
@@ -139,25 +175,54 @@ export async function avatar() {
       root.position.set(p.x, p.y + 0.003, p.z);
       yaw.setFromAxisAngle(upright, -p.facing);
       model.quaternion.copy(align).multiply(yaw);
+      if (p.riding) {
+        const a=Math.sin(p.facing), b=-Math.cos(p.facing);
+        const front=groundY(p.x+a*.535,p.z+b*.535),back=groundY(p.x-a*.55,p.z-b*.55);
+        const pitch=Math.atan2(front-back,1.085);
+        root.position.y=Math.max(root.position.y-.04,(front+back)*.5+.003);
+        model.quaternion.copy(yaw);
+        model.rotateX(pitch);
+        model.rotateZ(p.lean);
+      }
       model.visible = !hide;
-      contact.position.y = 0.013;
+      elevation=p.lift;
+      const poseKey=p.facing+p.duck+2*p.prone+p.lift+p.landing+p.peekX;
+      poseChanged=Math.abs(poseKey-oldPose)>.0005;
+      oldPose=poseKey;
+      contact.position.y = .013-elevation;
+      contact.material.opacity=1-.88*elevation;
+      contact.scale.y=1+p.prone*.68;
+      contact.scale.x=1+p.prone*.44;
+      silhouette.position.y=.019-.88*(sx*slope.x+sz*slope.z)-elevation;
       current += (p.speed - current) * (1 - Math.exp(-dt * 23));
       const move = clamp(current / 0.48, 0, 1),
         fast = clamp((current - 1.8) / 1.9, 0, 1);
       idle.weight = 1 - move;
       walk.weight = move * (1 - fast);
       run.weight = move * fast;
-      walk.timeScale = clamp(current / settings.motion.walk, 0.23, 1.3);
-      run.timeScale = clamp(current / settings.motion.run, 0.54, 1.12);
-      chest.quaternion.copy(originalChest);
+      // Phase-lock gait to actual travel, including changes of pace and collisions.
+      stride=p.stride;
+      walk.timeScale=run.timeScale=0;
+      walk.time=stride*walk.getClip().duration;
+      run.time=stride*run.getClip().duration;
+      for(const {bone,q,pos} of pose){bone.quaternion.copy(q);bone.position.copy(pos);}
       mixer.update(dt);
-      originalChest.copy(chest.quaternion);
+      for(const {bone,q,pos} of pose){q.copy(bone.quaternion);pos.copy(bone.position);}
+      poseBody(p,dt);
       correction.copy(yaw).invert().multiply(align).multiply(yaw).invert();
       chest.quaternion.premultiply(correction);
+      turn+=(p.turning-turn)*(1-Math.exp(-dt*10));
+      chest.rotateZ(-turn*.022*move);
+      chest.rotateX(-.04*clamp((p.speed-current)*3,-1,1));
+      head.rotateY(-.085*turn);
+      if(p.riding!==bike.vehicle.visible)previous=-1;
+      bike.animate(p,dt);
+      hair(p.riding?p.pedalPhase:stride*Math.PI*2,move,daylight,p.portrait);
       project();
     }
     return {
       root,
+      pedestrian,
       update,
       shadows,
       dispose() {

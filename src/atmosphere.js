@@ -10,7 +10,7 @@ const mix = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t);
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const full = 2 * Math.PI;
 const animated = { seconds: { value: 0 }, strength: { value: 0.14 } };
-const vegetation = ['foliage', 'fronds', 'meadow', 'verge', 'padi'];
+const vegetation = ['foliage', 'fronds', 'meadow', 'verge'];
 function windShader(shader) {
   // A leaf card contains many blade orientations. Transmit light from both sides,
   // but let opaque geometry and other crowns shadow the card in world space.
@@ -28,9 +28,11 @@ function windShader(shader) {
       '#include <begin_vertex>',
       `
  #include <begin_vertex>
- float weight=clamp(fract(uv.y*2.),0.,1.);
+ float weight=smoothstep(.03,.95,fract(uv.y*2.));
  float phase=dot(position.xz,vec2(.47,.26))+seconds*(1.9+strength);
- transformed.xz+=weight*strength*vec2(.19,.069)*(sin(phase)+.36*sin(2.91*phase));
+ float gust=.71+.29*sin(dot(position.xz,vec2(.13,.19))+.83*seconds);
+ transformed.xz+=weight*strength*vec2(.24,.108)*gust*(sin(phase)+.36*sin(2.91*phase));
+ transformed.y+=weight*strength*.051*gust*cos(phase*1.7);
  `,
     );
 }
@@ -45,6 +47,23 @@ function skyPainter(sphere) {
     h = canvas.height;
   map.name = 'liveSky';
   sphere.material.color.set(0xffffff);
+  // Align sky reflections to the same yaw as the sky sphere. Limit the
+  // response to dark panes and keep the emissive interior visible at night.
+  mats.windows.onBeforeCompile = (shader) => {
+    shader.uniforms.skyGlass = { value: map };
+    shader.uniforms.skyYaw = { value: sphere.rotation.y };
+    shader.fragmentShader = 'uniform sampler2D skyGlass; uniform float skyYaw;\n' +
+      shader.fragmentShader.replace('#include <opaque_fragment>', `
+        vec3 eyeDir = normalize(vViewPosition);
+        vec3 ray = inverseTransformDirection(reflect(-eyeDir, normal), viewMatrix);
+        vec2 skyUv = vec2(fract((atan(ray.z,-ray.x)-skyYaw)/6.2831853+1.0),
+                          0.5+asin(clamp(ray.y,-1.,1.))/3.14159265);
+        float glass = 1.-smoothstep(.05,.22,dot(diffuseColor.rgb, vec3(.21,.72,.07)));
+        float glint = .058 + .37*pow(1.-clamp(dot(eyeDir,normal),0.,1.),5.);
+        outgoingLight += texture2D(skyGlass,skyUv).rgb * glass * glint * smoothstep(-.08,.28,ray.y);
+        #include <opaque_fragment>
+      `);
+  };
   let last = '';
   return (c) => {
     const key = c.key + '-' + !!original.image;
@@ -120,7 +139,7 @@ export function illumination(c) {
     .lerp(new T.Color(0xffc9a5), gold * 0.47)
     .lerp(new T.Color(0x91aedb), 1 - day);
   const ground = mix(0xf4dcc4, 0xc5cfd4, cloud).lerp(new T.Color(0x778cb2), 1 - day);
-  const beam = mix(0xffefdb, 0xff8b47, gold).lerp(new T.Color(0xa5caff), 1 - day);
+  const beam = mix(0xfff4e7, 0xff8b47, gold).lerp(new T.Color(0xa5caff), 1 - day);
   const power = day * sun * 3.12 * heat + night * 0.32 * (1 - cloud * 0.79);
   const hemi = 0.625 + day * (0.675 + cloud * 0.74 - 0.55 * rain - 0.2 * gold);
   const tint = mix(0xf6f9f7, 0xe3e8ef, cloud)
@@ -196,13 +215,14 @@ export function atmosphere(scene, sphere, light, gpu) {
       for (const id of vegetation) {
         const m = mats[id];
         if (m.isMeshBasicMaterial) m.color.copy(c.tint).multiplyScalar(0.86);
-        else m.color.setRGB(1, 1.016, 1.08).multiplyScalar(1.02 + c.cloud * 0.19 + c.night * 0.09);
+        else m.color.setRGB(0.86, 0.98, 1.19).multiplyScalar(1.02 + c.cloud * 0.19 + c.night * 0.09);
       }
       mats.asphalt.roughness = 1 - 0.39 * c.water;
       mats.asphalt.normalScale.setScalar(0.57 - 0.27 * c.water);
       mats.asphalt.color.setScalar(1 - 0.16 * c.water);
       surface.water.value = c.water;
       surface.haze.value.copy(c.mist);
+      mats.wrap.emissive.setRGB(1.06,.7,.38).multiplyScalar(.12+.85*c.glow);
       mats.windows.emissive.setRGB(5.6, 2.24, 0.58).multiplyScalar(c.glow);
       mats.pools.opacity = c.glow * (gpu ? 0.38 : 0.68);
       mats.bulbs.color.setRGB(0.72 + 1.5 * c.glow, 0.69 + 0.71 * c.glow, 0.57 + 0.31 * c.glow);

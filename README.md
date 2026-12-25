@@ -1,8 +1,21 @@
-# Langkah 3D · Pageraji dalam radius 500 m
+# Pageraji Senja · radius 500 m
+
+**[Baca panduan versi terbaru](BACA-DULU.md)** sebelum menjalankan atau mengunggah proyek. HTML dan aset memuat kedua foto referensi karakter. Tangkapan layar lama belum memuat revisi ini.
+
+**[Pembaruan Jl. Gedong Papak dan sumber survei 2024–2025](BACA-DULU.md)** · Pilih Senja di Gedong Papak di beranda untuk memulai adegan menyeberang dengan suara. Ketuk layar untuk langsung mengendalikan karakter.
+
 
 **[Mulai Jelajah di GitHub Pages](https://mifdha99.github.io/pageraji-explorer/)** · [Hasil pengujian](PENGUJIAN.md) · [Arsip tampilan lama](screenshots/)
 
 Jelajah orang pertama dan ketiga dalam radius **500 m** dari [pin Google Maps](https://maps.app.goo.gl/geyBQpmmN2dJGSGz9) di Pageraji, Cilongok, Banyumas. Aplikasi berjalan tanpa akun, API key, atau akses GPS. Pilih **Mulai Jelajah** untuk masuk ke gang barat. Maju melewati motor dan rumah berteras. Untuk kembali ke Jl. Gedong Papak, putar kamera ke belakang lalu maju melewati simpang.
+
+## Tanaman pinggir jalan
+
+Titik tumbuh mengikuti koordinat dunia. Detail dekat dibuat bertahap dalam petak empat meter. Angin menggerakkan ujung daun lebih jauh daripada pangkal. Tanaman dekat jalan memakai permukaan lipat dan tekstur serat, sedangkan tajuk latar memakai bidang tekstur. Pengaturan Tinggi menambah kepadatan dan jarak pandang pada WebGL. Mulai dari gang barat untuk melihat kedua sisi jalan, atau dari adegan senja untuk melihat lalu lintas.
+
+## Pencahayaan dan aktivitas
+
+Buka Pengaturan untuk mengubah **Cahaya alami** dan **Aktivitas desa**. Coba suasana pagi di gang, sore setelah hujan di toko simpang, serta malam cerah. Tekan speaker untuk mendengar suara yang mengikuti situasi. Versi mandiri memakai aset lokal, termasuk dua foto wajah dan audio suasana sintetis. Baca catatan privasi di [panduan](BACA-DULU.md) sebelum menerbitkan salinan.
 
 ## Bentuk lingkungan sekitar simpang
 
@@ -20,23 +33,23 @@ Fokus pemodelan manual ada di mulut gang dan deretan rumah di sebelah timur Jl. 
 
 ## Melihat dari ketinggian mata
 
-Tekan **V** atau ketuk **ikon mata** di kanan atas saat bermain. Posisi dan arah tetap sama. Coba berjalan di gang, lalu pilih **Jalur timur** pada minimap untuk melihat petak padi dan garis bukit. Tekan sekali lagi untuk melihat karakter dari belakang.
+Tekan **V** atau ketuk **FPP** di kiri atas saat bermain. Posisi dan arah tetap sama. Coba berjalan di gang, lalu pilih **Jalur timur** pada minimap untuk melihat kebun dan garis bukit. Tekan sekali lagi untuk melihat karakter dari belakang.
 
-Kamera orang pertama berada 1,635 m di atas pijakan. Gerakan kepala kecil mengikuti kecepatan dan berhenti jika pengaturan sistem mengurangi gerakan. Dalam mode ini zoom mengubah sudut pandang. Kamera orang ketiga memakai jarak yang dapat disetel. Model karakter setinggi kira-kira 1,75 m memiliki jaket, celana, topi dan ransel bertekstur. Kemiringan telapak mengikuti bidang tanah setempat dengan penyeimbang tubuh bagian atas.
+Kamera orang pertama berada 1,635 m di atas pijakan. Gerakan kepala kecil mengikuti kecepatan dan berhenti jika pengaturan sistem mengurangi gerakan. Dalam mode ini zoom mengubah sudut pandang. Kamera orang ketiga memakai jarak yang dapat disetel. Model karakter setinggi kira-kira 1,75 m memiliki kaus putih, celana gelap dan rambut panjang beraksen perak. Kemiringan telapak mengikuti bidang tanah setempat dengan penyeimbang tubuh bagian atas.
 
 ## Waktu, cuaca dan peta
 
 - Tekan **ikon cuaca** di baris atas atau pilih **Waktu & cuaca** di Pengaturan. Coba **Sore** dan **Usai hujan** untuk melihat pantulan di aspal. Pilih **Malam** dan **Hujan deras** untuk melihat lampu jalan serta jendela. Ikon speaker mengaktifkan suara sintetis berupa langkah, burung, jangkrik, angin, hujan dan guntur sesuai kondisi. Bunyi langkah berubah menurut kecepatan, kedekatan dengan tepi jalan dan kebasahan.
 - Atur jam hingga menit atau pilih Fajar, Pagi, Siang, Sore, Senja, atau Malam. **Jam tetap** mengunci waktu. **Ikuti WIB** mengikuti jam perangkat yang dikonversi ke UTC+7. Siklus otomatis berlangsung 10, 30 atau 60 menit per hari permainan saat simulasi berjalan. Menggeser jam mengembalikan mode tetap.
 - Ada 12 pilihan cuaca. **Atur intensitas** mengubah tutupan awan, hujan, kabut, angin dan kebasahan aspal. Hujan menetapkan tingkat minimum basah. Parameter cuaca berlaku langsung, termasuk ketika mengganti dari hujan ke cerah. Preferensi disimpan di browser bila tersedia. **Atur ulang** mengembalikan pukul 09.15 dan cuaca cerah. Cuaca serta posisi benda langit disimulasikan secara artistik.
-- Ketuk **minimap** atau pilih **Peta & pindah lokasi**. Delapan tombol menyediakan jalan pintas ke simpang awal, utara, timur, selatan, barat, barat laut, rumah sudut dan rumah merah. Pilih **Jalur selatan**, lalu lari lurus untuk menguji batas. Nama arah adalah label navigasi. Batas geografis tetap berlaku.
+- Ketuk **minimap** atau pilih **Peta & pindah lokasi**. Dua belas tombol menyediakan jalan pintas ke simpang awal, utara, timur, selatan, barat, barat laut, rumah sudut, rumah merah, toko simpang, gerbang utara, pagar putih dan talud batu. Pilih **Jalur selatan**, lalu lari lurus untuk menguji batas. Nama arah adalah label navigasi. Batas geografis tetap berlaku.
 - Fitur simulasi ini ada di rekonstruksi publik. Pembanding simpang mempertahankan pencahayaan pagi untuk membandingkan komposisi. Keluar dari pembanding untuk memulihkan jam dan cuaca permainan.
 
 Semua berkas di folder screenshots merupakan arsip sebelum revisi bentuk bangunan. Gunakan tautan langsung di atas untuk melihat keadaan versi yang dipublikasikan.
 
 ## Membandingkan dengan panorama
 
-1. Pilih **Bandingkan · Juni 2015** di beranda atau di pengaturan saat bermain. Pilih **Gang barat**, **Rumah sudut**, **Jalan utama** atau **Rumah merah**.
+1. Pilih **Arsip · Juni 2015** di beranda atau di pengaturan saat bermain. Pilih **Gang barat**, **Rumah sudut**, **Jalan utama** atau **Rumah merah**.
 2. Geser tampilan **Model 3D** untuk mengubah arah pandang. Pilih lagi nama sudut untuk mengembalikan arah awal. Di layar tegak bidang pandang lebih sempit.
 3. Pilih **Street View** untuk memuat panorama dalam sematan terpisah Google Maps. Internet diperlukan. Jika sematan tidak tampil, ikon panah membuka panorama di Google Maps. Google menentukan ketersediaan dan tanggal gambar. Pergerakan dalam panorama tidak menggerakkan model atau karakter.
 4. Kembali ke **Model 3D**, lalu pilih **Jelajah dari sini** untuk berpindah ke titik jalan yang diuji. Tombol × mengembalikan posisi permainan sebelumnya.
@@ -47,32 +60,45 @@ Pusat WGS84 adalah **−7.4009092, 109.1586991**. Tautan pendek mengarah ke pin 
 
 [Panorama simpang](https://www.google.com/maps/@-7.4009208,109.1587538,231a,75y,262.37h,84.53t/data=!3m8!1e1!3m6!1s5nDp1aewhBZoSSCHmh_nHQ!2e0!5s20150601T000000!7i13312!8i6656) berada di **−7.4009208, 109.1587538**, sekitar 4,48 m dari simpul jalan OSM. Jalan dan minimap mengikuti garis OSM. Kamera pembanding model di mulut gang berada di X 8,39 m dan Z −3,59 m. Azimut awal untuk ketiga tampilan simpang adalah 262,37°, 313,12° dan 3,02°. [Panorama kedua](https://www.google.com/maps/@-7.4012062,109.1587124,231a,75y,109.15h,94.226t/data=!3m8!1e1!3m6!1swL8hdFqRnHeiSLZ6k9eO6A!2e0!5s20150601T000000!7i13312!8i6656) berada di **−7.4012062, 109.1587124**. Kamera model untuk rumah merah berada di X 4,20 m dan Z 30,70 m dengan azimut 109,15°. Tinggi kamera 2,26 m dan penempatan di jalan untuk perbandingan adalah pilihan visual. Perspektif dan letak objek di layar dapat berbeda.
 
-Acuan visual adalah suasana Juni 2015. Pada pandangan barat tampak tanaman pisang, andong merah, semak rapat, motor, rumah di sisi yang lebih tinggi dan bayangan pohon. Pada arah utara tampak perkerasan tanpa marka, pagar tanaman, talud, kelapa serta kabel. Versi ini mengutamakan tampilan kebun di simpang. Warung yang terlihat di panorama Mei 2026 tidak digunakan sebagai fasad rujukan 2015. Kecocokan dengan seluruh desa pada tahun tertentu belum dibuktikan. Posisi, jenis dan jumlah motor merupakan interpretasi. Empat motor statis dilengkapi penghalang sederhana. Tidak ada lalu lintas atau pengendara bergerak.
+Acuan visual awal adalah suasana Juni 2015. Pada pandangan barat tampak tanaman pisang, andong merah, semak rapat, motor, rumah di sisi yang lebih tinggi dan bayangan pohon. Pada arah utara tampak perkerasan tanpa marka, pagar tanaman, talud, kelapa serta kabel. Versi ini mengutamakan tampilan kebun di simpang. Warung yang terlihat di panorama Mei 2026 tidak digunakan sebagai fasad rujukan 2015. Kecocokan dengan seluruh desa pada tahun tertentu belum dibuktikan. Posisi, jenis dan jumlah motor merupakan interpretasi. Empat motor statis dilengkapi penghalang sederhana. Simulasi lalu lintas menambahkan pengendara motor bergerak di Jl. Gedong Papak. Penempatan dan kegiatan mereka bersifat ilustratif.
 
 Mode publik bertanda **Rekonstruksi · Perkiraan**. Tabel [cakupan Google Maps Platform](https://developers.google.com/maps/coverage) belum menunjukkan cakupan Maps 3D untuk Indonesia saat diperiksa pada 21 Desember 2026. [Pemeriksa cakupan](https://developers.google.com/maps/documentation/javascript/3d/coverage?hl=id) membedakan medan global dan permukaan detail. Pencarian desa pada peta interaktif tidak memberikan hasil spesifik. Belum ada verifikasi positif bangunan fotorealistis di pin atau uji akses menggunakan API key aktif. Ketersediaan dapat berubah.
 
 | Lapisan | Data yang dipakai | Keterbatasan |
 | --- | --- | --- |
-| Jalan | Garis OSM di [area.json](src/area.json) dan [outer.json](src/outer.json), termasuk latar hingga 575 m | Dua ruas 626809218 dan 626856505 membentuk jalur utama. Gang 926145817 berakhir sekitar 105 m dari pin. Lebar perkiraan gang barat 2,48 m, jalan utama 3,55 m dan ruas lainnya 2,75–4,5 m. Angka ini tanpa bahu tanah. Pada 791331063 satu titik berimpit dengan sudut bangunan 850987561. Jalur visual dan minimap melengkung hingga sekitar 2,5 m ke selatan di sekitar titik ini untuk menjaga akses. Poligon dan jalur sumber tetap tersedia. |
+| Jalan | Garis OSM di [area.json](src/area.json) dan [outer.json](src/outer.json), termasuk latar hingga 575 m | Dua ruas 626809218 dan 626856505 membentuk jalur utama. Gang 926145817 berakhir sekitar 105 m dari pin. Lebar perkiraan gang barat 2,48 m, jalan utama 4,5–5 m dan ruas lainnya 2,75–4,5 m. Angka ini tanpa bahu tanah. Pada 791331063 satu titik berimpit dengan sudut bangunan 850987561. Jalur visual dan minimap melengkung hingga sekitar 2,5 m ke selatan di sekitar titik ini untuk menjaga akses. Poligon dan jalur sumber tetap tersedia. |
 | Bangunan | 393 tapak OSM termasuk latar, 288 pusat persegi panjang dalam 500 m | Minimap memakai poligon sumber. 65 bentuk tak beraturan memakai garis poligon untuk dinding dan tabrakan, 40 di antaranya berpusat di dalam radius. Lima tapak lain mendapat bentuk khusus. Sisa 323 memakai persegi panjang berorientasi dan variasi teras. Jumlah bangunan di lapangan bisa berbeda. |
 | Ketinggian | Relief Copernicus GLO-30. Kisi 49 × 49 pada interval 32 m, dihaluskan dan diinterpolasi menjadi jaring segitiga setiap 4 m. Selisih tinggi dalam lingkaran kira-kira 47,65 m. | Model permukaan sekitar 30 m per sampel dapat mencakup atap atau vegetasi. Tinggi absolut perkerasan dan undakan belum disurvei. |
-| Tampilan | Rumah, teras, talud, selokan, motor parkir, tanaman, sawah dan langit dibuat secara artistik. Garis bukit diperkirakan dari tiga rentang jarak Copernicus. | Fasad, penempatan tanaman, objek, tinggi, warna, cahaya dan latar merupakan interpretasi. Tidak ada klaim kecocokan foto atau inventaris usaha terkini. |
+| Tampilan | Rumah, teras, talud, selokan, motor parkir, tanaman, kebun dan langit dibuat secara artistik. Garis bukit diperkirakan dari tiga rentang jarak Copernicus. | Fasad, penempatan tanaman, objek, tinggi, warna, cahaya dan latar merupakan interpretasi. Tidak ada klaim kecocokan foto atau inventaris usaha terkini. |
 | Foto 360° | Pembanding menampilkan sematan Google Maps terpisah. Menu juga menyediakan tautan untuk melihat lokasi karakter di Google Maps | Tanggal panorama terdekat dapat berbeda. Foto tidak menjadi model, tekstur, permukaan pijak, atau sumber tumbukan. Batas radius hanya berlaku dalam aplikasi. |
 | Citra satelit dan mesh Google | Tidak ada dalam build publik | Citra satelit berupa gambar permukaan. Untuk bangunan bergeometri dibutuhkan model 3D atau sumber survei. |
 
 ## Kontrol
 
+Untuk merekam dari awal, centang **Mulai tanpa tombol** di pengaturan beranda, lalu nyalakan perekam layar perangkat. Saat bermain, ketuk ikon **mata dicoret** di sebelah ikon wajah untuk menyembunyikan antarmuka. Joystick, kamera, gerakan dan sepeda tetap aktif di posisi semula. Ketuk dua kali di tengah layar untuk kembali.
+
 | Aksi | Komputer | Android / sentuh |
 | --- | --- | --- |
+| Sembunyikan atau tampilkan kontrol | H atau Esc untuk kembali | Mata dicoret atau ketuk dua kali di tengah untuk kembali |
+| Lihat karakter | C | Ikon wajah |
+| Naik atau turun | B | Sepeda atau Turun |
+| Mengayuh dan mengerem | W dan S | Joystick ke atas dan bawah |
+| Belok | A atau D | Joystick ke samping |
+| Kayuh cepat | Shift | Cepat |
 | Jalan relatif ke kamera | WASD atau tombol panah | Joystick kiri |
 | Kamera | Seret mouse, Q dan E untuk berputar | Geser sisi kanan sambil menggunakan joystick |
-| Ganti sudut pandang | V atau ikon mata | Ikon mata |
+| Ganti sudut pandang | V | FPP atau TPP |
 | Jarak kamera | Roda mouse atau pengaturan | Cubit dua jari atau pengaturan |
-| Lari | Tahan Shift | Ketuk Lari untuk mengaktifkan atau mematikan |
+| Menengok | Alt dan seret mouse | Tahan dan geser ikon mata |
+| Lari | Tahan Shift | Dorong joystick jauh ke atas |
+| Lari otomatis | = | Tarik ke ikon Lari, lalu lepaskan. Ketuk joystick untuk berhenti |
+| Lompat | Spasi | Lompat |
+| Jongkok dan tiarap | X dan Z | Ketuk Jongkok atau Tiarap, ulangi untuk berdiri |
+| Tandai tujuan | Klik minimap lalu peta besar | Ketuk minimap lalu peta besar |
 | Kembali ke awal | R atau ikon panah melingkar | Ikon panah melingkar |
 | Jeda dan pengaturan | Esc atau ikon penggeser | Ikon penggeser |
 
-Utara selalu di atas minimap. Panah jingga mengikuti kamera. Angka meter adalah jarak horizontal lurus dari pin. Pesan batas muncul setelah jarak 494 m. Pilih kualitas dan aktifkan FPS di Pengaturan. Kualitas disimpan di perangkat. Suara alam buatan mulai setelah ikon speaker ditekan. Layar penuh mengikuti dukungan browser.
+Utara selalu di atas minimap. Panah jingga menunjukkan arah badan, sedangkan bidang transparan mengikuti arah kamera. Berlian kuning menandai tujuan. Jarak di bawah minimap dihitung lurus secara horizontal dari pemain ke tujuan. Pesan batas muncul setelah jarak 494 m. Pilih kualitas dan aktifkan FPS di Pengaturan. Kualitas disimpan di perangkat. Suara alam buatan mulai setelah ikon speaker ditekan. Layar penuh mengikuti dukungan browser.
 
 ## Menjalankan dan membangun
 
@@ -91,7 +117,7 @@ npm run build
 npm run preview
 ```
 
-Build memeriksa TypeScript dan membuat ulang `docs/`. Gunakan HTTP atau HTTPS agar pemuatan ES module dan GLB berfungsi. Model sudah tersedia. Untuk membuat ulang dari kode orisinal, jalankan `npm run avatar` sebelum build.
+Build memeriksa TypeScript dan memperbarui game utama di `docs/` dengan mempertahankan [geo100](docs/geo100/) dan [geo100-cinema](docs/geo100-cinema/). Gunakan HTTP atau HTTPS agar pemuatan ES module dan GLB berfungsi. Model sudah tersedia. Untuk membuat ulang dari kode orisinal, jalankan `npm run avatar` sebelum build.
 
 ## Struktur dan rancangan
 

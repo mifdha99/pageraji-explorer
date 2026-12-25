@@ -6,15 +6,15 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
-    <title>Pageraji · 500 m · Langkah 3D</title>
+    <title>Pageraji Senja · Mode Rekam · Gedong Papak · 500 m</title>
     <meta name="theme-color" content="#101e20" />
     <meta
       name="description"
-      content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 500 meter. Atur jam, hujan, matahari dan kabut langsung saat bermain."
+      content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 500 meter. Susuri gang dan jalan utama dengan berjalan atau bersepeda. Atur jam dan cuaca untuk melihat perubahan suasana desa."
     />
     <link rel="icon" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-BoKP8wVh.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DdJShuLj.css">
+    <script type="module" crossorigin src="./assets/index-C-79q47V.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-bLKWqDQB.css">
   </head>
   <body data-screen="home">
     <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
@@ -99,6 +99,7 @@
         <button id="play" class="primary" disabled>
           <span>Mulai Jelajah</span><svg><use href="#i-arrow" /></svg>
         </button>
+        <button hidden id="route85">Senja di Gedong Papak <span>▷</span></button>
         <div id="loading" role="status">Memulai mesin 3D…</div>
       </div>
       <div class="hints">
@@ -106,22 +107,44 @@
           <span><kbd>W A S D</kbd> Jalan</span
           ><span
             ><svg><use href="#i-mouse" /></svg> Seret kamera</span
-          ><span><kbd>Shift</kbd> Lari</span><span><kbd>R</kbd> Reset</span>
+          ><span><kbd>Shift</kbd> Lari</span><span><kbd>B</kbd> Sepeda</span><span><kbd>C</kbd> Karakter</span>
         </div>
-        <div class="touch">Joystick kiri untuk jalan · Geser kanan untuk melihat</div>
+        <div class="touch">Gerak di kiri · Geser kanan untuk melihat · Tarik jauh untuk lari</div>
       </div>
       <button id="streetView" class="streetLink compare" disabled>
-        <svg><use href="#i-pin" /></svg>Bandingkan · Juni 2015
+        <svg><use href="#i-pin" /></svg>Arsip · Juni 2015
       </button>
     </main>
     <div class="playing" id="hud">
-      <button id="pov" aria-pressed="false" aria-label="Kamera orang pertama" title="Ganti kamera (V)">
-        <svg viewBox="0 0 24 24">
-          <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-        <span>Orang pertama</span>
+      <button id="visibility" aria-label="Sembunyikan kontrol untuk rekam layar" aria-pressed="false" title="Sembunyikan kontrol (H) · Ketuk layar dua kali untuk kembali">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M9.7 5.4Q17 3.8 22 12a21 21 0 0 1-3.2 3.9M6.4 6.4A22 22 0 0 0 2 12q6.5 10.1 15.5 5.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
       </button>
+      <button id="pov" aria-pressed="false" aria-label="Kamera orang pertama" title="Ganti kamera (V)">
+        <span>FPP</span>
+      </button>
+      <button id="glance" class="pad" aria-label="Tahan dan geser untuk menengok" aria-pressed="false" title="Tahan dan geser untuk menengok (Alt)">
+        <svg viewBox="0 0 24 24"><path d="M1.5 12Q12 -2 22.5 12Q12 26 1.5 12Z"/><circle cx="12" cy="12" r="3.6"/></svg>
+      </button>
+      <div id="moves">
+        <button class="pad" id="jump" aria-label="Lompat" title="Lompat (Spasi)">
+          <svg viewBox="0 0 32 32"><circle cx="16" cy="6" r="2.6"/><path d="m4 8 6 5 7-2 6-2 4-6m-11 8-3 8-4 5-6-1m10-4 9-2 4 7M17 29h13"/></svg><span>Lompat</span>
+        </button>
+        <button class="pad" id="duck" aria-pressed="false" aria-label="Jongkok" title="Jongkok (X)">
+          <svg viewBox="0 0 32 32"><circle cx="19" cy="5" r="2.6"/><path d="M17 10 9 19l12 1-1 8h5M9 19l6 6-10 3m11-17 4 4 7-2M14 11l-7 1-3 6"/></svg><span>Jongkok</span>
+        </button>
+        <button class="pad" id="prone" aria-pressed="false" aria-label="Tiarap" title="Tiarap (Z)">
+          <svg viewBox="0 0 32 32"><circle cx="23" cy="10.5" r="2.6"/><path d="M2 20l10-1 7-4 4 5 7-2M12 19l-5-4-5 1M2 25h28"/></svg><span>Tiarap</span>
+        </button>
+      </div>
+      <button id="portrait" class="action3d" aria-label="Lihat karakter" title="Lihat karakter (C)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 18q1-4 5-4t5 4"/><circle cx="12" cy="9" r="3"/></svg>
+        <span>Karakter</span>
+      </button>
+      <button id="bike" class="action3d" aria-label="Naik sepeda" title="Sepeda (B)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m5 16 4.5-8 3 8H5m7.5 0L17 8H9.5L8 5H6m13 11-3-12h3m-12 1h4"/></svg>
+        <span>Sepeda</span>
+      </button>
+      <output id="velocity" hidden></output>
       <div id="dial">
         <button
           class="radar"
@@ -129,17 +152,20 @@
           title="Buka peta dan pindah lokasi"
           aria-label="Buka peta dan pindah lokasi"
         >
-          <canvas id="map" width="360" height="360" aria-label="Minimap posisi, utara di atas"></canvas
+          <canvas id="map" width="512" height="512" aria-label="Minimap posisi, utara di atas"></canvas
           ><b>U</b><span>⤢</span>
         </button>
         <div class="range"><span id="meters"></span> / <span class="radius"></span></div>
+        <output id="destination" hidden></output>
       </div>
       <div id="edge" hidden>Batas area eksplorasi</div>
-      <div class="touch" id="stick" aria-label="Joystick gerak"><div id="knob"></div></div>
+      <div class="touch" id="stick" aria-label="Joystick gerak"><svg viewBox="0 0 24 24"><path d="m5 16 7-6 7 6M5 10l7-6 7 6"/></svg><div id="knob"></div></div>
       <button class="round touch" id="run" aria-pressed="false" aria-label="Lari">
         <svg><use href="#i-run" /></svg><span>Lari</span>
       </button>
     </div>
+    <div id="cleanHint" role="status" hidden>Ketuk dua kali di tengah layar untuk menampilkan tombol</div>
+    <div id="introHint">Ketuk untuk langsung bermain</div>
     <output id="performance" hidden></output>
     <aside id="notice" role="alert" hidden></aside>
     <footer>
@@ -193,12 +219,13 @@
         </button>
       </form>
       <p class="overline">PAGERAJI · RADIUS <span class="radius"></span></p>
-      <h2 id="mapTitle">Pindah lokasi</h2>
+      <h2 id="mapTitle">Peta Pageraji</h2>
       <div id="mapWrapper">
         <canvas id="largeMap" width="810" height="810" aria-label="Peta area, utara di atas"></canvas><b>U</b>
       </div>
+      <div class="pinInfo"><span id="pinLabel">Ketuk peta untuk menandai tujuan.</span><button id="unpin" hidden>Hapus</button></div>
       <div id="places" class="choices"></div>
-      <p class="guide">Pilih titik untuk langsung berpindah. Tekan reset untuk kembali ke simpang awal.</p>
+      <p class="guide">Pilih nama tempat untuk langsung berpindah. Penanda menunjukkan arah dan jarak lurus dari posisimu.</p>
       <p class="mapCredit">© OpenStreetMap contributors</p>
     </dialog>
     <dialog id="panel">
@@ -215,18 +242,31 @@
       <button class="linkRow playing" id="mapMenu">
         Peta &amp; pindah lokasi <svg><use href="#i-arrow" /></svg>
       </button>
+      <div id="cleanStart">
+        <label class="row" for="startHidden">Mulai tanpa tombol<input id="startHidden" type="checkbox" /></label>
+        <p>Untuk rekam layar. Ketuk dua kali di tengah layar atau tekan H untuk menampilkan tombol.</p>
+      </div>
       <h3>Kualitas grafis</h3>
       <div id="quality"><button>Rendah</button><button>Sedang</button><button>Tinggi</button></div>
+      <label class="row" for="natural">Cahaya alami<input id="natural" type="checkbox" checked /></label>
+      <label class="row" for="life">Aktivitas desa<input id="life" type="checkbox" checked /></label>
       <label class="row" for="zoom">Jarak kamera <output id="zoomOut"></output></label
       ><input id="zoom" type="range" step=".05" />
+      <label class="row" for="sense">Sensitivitas kamera <output id="senseOut">100%</output></label>
+      <input id="sense" type="range" min="40" max="200" step="5" value="100" />
       <label class="row">Tampilkan FPS dan diagnostik<input id="debug" type="checkbox" /></label>
       <div class="guide wide">
-        WASD atau panah untuk berjalan, Shift untuk lari, R untuk reset. Seret mouse untuk melihat, gulir
-        untuk zoom. V untuk ganti kamera. Esc untuk menu.
+        WASD atau panah untuk bergerak. Shift untuk lari, = untuk lari otomatis, Spasi untuk lompat,
+        X untuk jongkok dan Z untuk tiarap. Seret untuk melihat, tahan Alt sambil menyeret untuk menengok,
+        gulir untuk zoom. B untuk sepeda, W kayuh, A/D belok, S rem. C untuk melihat karakter,
+        V untuk ganti kamera, R untuk reset, H untuk sembunyikan atau tampilkan tombol dan Esc untuk menu.
       </div>
       <div class="guide touch">
-        Gerakkan joystick kiri sambil menggeser layar kanan. Cubit layar untuk zoom. Ketuk Lari untuk
-        mengganti kecepatan. Ketuk ikon mata untuk ganti kamera.
+        Gerak dengan jempol kiri, geser kanan untuk mengarahkan kamera. Tarik joystick ke atas melewati
+        lingkaran untuk sprint. Tarik hingga ikon Lari untuk lari otomatis. Ketuk joystick untuk berhenti.
+        Ketuk mata dicoret untuk menyembunyikan tombol. Ketuk dua kali di tengah layar untuk kembali. Tahan dan geser ikon mata untuk menengok. Ketuk lagi Jongkok atau Tiarap untuk berdiri.
+        Cubit untuk zoom. FPP dan TPP mengganti kamera. Di sepeda, dorong ke atas untuk kayuh,
+        ke samping untuk belok dan ke bawah untuk rem.
       </div>
       <details id="info">
         <summary>Data lokasi dan batas akurasi</summary>
@@ -234,8 +274,11 @@
           Rekonstruksi memakai jalan dan 393 tapak bangunan dari OpenStreetMap, termasuk latar di luar radius
           500 m. Satu ruas di timur digeser sekitar 2,5 m agar dapat dilalui. Lima bangunan di sekitar simpang
           ditata khusus dengan acuan visual Juni 2015. Dinding 65 bangunan mengikuti poligon yang tidak
-          beraturan. Fasad, tinggi, talud, selokan, vegetasi dan kendaraan masih perkiraan. Lebar model gang
-          2,48 m dan jalan utama 3,55 m. Waktu dan cuaca disimulasikan. Posisi kamera Google berbeda dari
+          beraturan. Fasad, tinggi, talud, selokan, vegetasi dan kendaraan masih perkiraan. Toko kelontong, papan dagang, pergerakan motor, hewan dan suara merupakan ilustrasi. Lebar model gang
+          2,48 m dan jalan utama 4,5 m dengan pelebaran hingga 5 m di ujung utara. Toko, pagar, talud dan gerbang utara mengacu pada
+          <a href="https://dpubanyumas.anindyakarya.co.id/jalan/jalan_detail/85" target="_blank" rel="noopener">survei DPU ruas 85</a>
+          tahun 2024–2025. Posisi dan ukuran objek diperkirakan. Kondisi 2026 belum terverifikasi.
+          <a href="https://drive.google.com/file/d/14S-GLZCGOcI5ie27oNWDeloshmxx9Rov/view" target="_blank" rel="noopener">Foto survei 2025, halaman 3–5 ↗</a> Waktu dan cuaca disimulasikan. Posisi kamera Google berbeda dari
           simpang OSM. Permukaan fotorealistis Google belum terverifikasi di sini.
         </p>
         <p>
@@ -256,7 +299,7 @@
           >Sumber dan lisensi ↗</a
         >
       </details>
-      <button id="studyMenu" class="streetLink compare" disabled>Bandingkan · Juni 2015</button>
+      <button id="studyMenu" class="streetLink compare" disabled>Arsip · Juni 2015</button>
       <a class="streetLink nearby" target="_blank" rel="noopener"
         >Street View di dekat karakter <svg><use href="#i-ext" /></svg
       ></a>
@@ -264,7 +307,7 @@
     </dialog>
     <section id="study" hidden aria-label="Bandingkan dengan panorama">
       <div class="studyBar">
-        <div class="studyTitle">Jl. Gedong Papak <small>Pageraji · Juni 2015</small></div>
+        <div class="studyTitle">Jl. Gedong Papak <small>Arsip pembanding · Juni 2015</small></div>
         <div class="switch">
           <button id="local" aria-pressed="true">Model 3D</button>
           <button id="original" aria-pressed="false">Street View</button>

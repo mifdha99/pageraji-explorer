@@ -1,3 +1,7 @@
+import {botany} from "./botany.js";
+import { village } from './village.js';
+import { effects,lens } from './optics.js';
+import { bakeDaylight } from './daylight.js';
 import * as T from 'three';
 import { settings, type Quality } from './config';
 import { Explorer } from './controller';
@@ -6,9 +10,10 @@ import { vehicles } from './vehicles.js';
 import { roadMirror } from './reflections.js';
 import { atmosphere } from './atmosphere.js';
 import { buildings, utilities, outerHomes } from './buildings.js';
-import { gardens, outerGardens, plantEdges, ricePlots } from './garden.js';
+import { drainage } from './drainage.js';
+import { gardens, outerGardens, plantEdges, orchardGaps } from './garden.js';
 import { ground, lights, sky } from './terrain.js';
-import { meshes, seedForLayer, flush, textureErrors, textureLoads } from './kit.js';
+import { mats, meshes, seedForLayer, flush, textureErrors, textureLoads } from './kit.js';
 import { colliders, foundations, groundY, blockedSamples } from './geo';
 import { mapFailure, mapProblem } from './mapPolicy';
 export async function createWorld(
@@ -50,7 +55,7 @@ export async function createWorld(
     light = lights(scene, renderer, true);
   ground(scene);
   seedForLayer(10876);
-  ricePlots();
+  drainage();
   flush(scene);
   await next('Menempatkan bangunan dan penghalang…');
   seedForLayer(126483);
@@ -73,24 +78,32 @@ export async function createWorld(
   await next('Merapikan bahu jalan dan rumput…');
   plantEdges();
   flush(scene);
+  seedForLayer(19771);
+  orchardGaps();
+  flush(scene);
+  bakeDaylight(meshes);
   const weather = atmosphere(scene, clouds, light, gpu);
+  const leaves=botany(scene,gpu);
+  const optics=lens(gpu);
   const mirror = roadMirror(gpu, scene, clouds);
   const skyline = meshes.filter(([, name]) => name === 'far').map(([mesh]) => mesh as T.Mesh);
   await next('Memuat karakter dan animasi…');
   const actor = await avatar();
+  const life=village(scene,actor.pedestrian);
   scene.add(actor.root);
   const sun = scene.children.find((s): s is T.DirectionalLight => s instanceof T.DirectionalLight)!;
   let scale = 1,
     viewRadius = 60,
     lastX = Infinity,
     lastZ = Infinity;
+  let shadowTick=-1;
   let study = false,
     phase = 0,
     sway = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function updateLens() {
     const portrait = camera.aspect <= 1;
-    const fov = study
+    const fov = !study && player.portrait ? (portrait ? 47 : 33) : study
       ? portrait
         ? 77
         : Math.min(76, (360 / Math.PI) * Math.atan(1.072 / camera.aspect))
@@ -128,8 +141,11 @@ export async function createWorld(
     camera.updateProjectionMatrix();
     const q = settings.quality[quality];
     if ('setMotionBudget' in renderer)
-      renderer.setMotionBudget(quality === 'Tinggi' ? 188000 : quality === 'Sedang' ? 76000 : 73500);
-    renderer.setPixelRatio(Math.min(scale, Math.sqrt(q.pixels / (w * h))));
+      renderer.setMotionBudget(quality === 'Tinggi' ? 282000 : quality === 'Sedang' ? 76000 : 73500);
+    const output=gpu&&effects.natural?Math.min(devicePixelRatio,Math.max(q.ratio,1.13)):scale;
+    // Native UHD on large displays. Small phones keep the usual pixel cap.
+    const maxPixels=gpu&&quality==='Tinggi'&&w>=1920?8294400:q.pixels;
+    renderer.setPixelRatio(Math.min(output,Math.sqrt(maxPixels/(w*h))));
     renderer.setSize(w, h, false);
   }
   function change(level: Quality) {
@@ -139,6 +155,13 @@ export async function createWorld(
     scale = Math.min(devicePixelRatio, q.ratio);
     viewRadius = gpu ? q.detail : Math.min(q.detail, 36);
     if (gpu) {
+      // Reuse the existing texture signal as relief, with no extra asset downloads.
+      for (const [key, scale] of Object.entries({ roof: 0.023, cement: 0.009, palm: 0.016,
+        teras: 0.006, gravel: 0.014 })) {
+        const mat = Reflect.get(mats, key) as T.MeshLambertMaterial;
+        mat.bumpMap = level === 'Rendah' ? null : mat.map;
+        mat.bumpScale = scale;
+      }
       const S = sun.shadow;
       S.map?.dispose();
       S.map = null;
@@ -163,7 +186,7 @@ export async function createWorld(
     for (const [obj, name] of detail) {
       const b = obj.geometry.boundingSphere!;
       const range =
-        name === 'verge' || name === 'padi' || name === 'litter'
+        name === 'verge' || name === 'litter'
           ? Math.min(viewRadius, gpu ? (quality === 'Tinggi' ? 55 : 38) : 24)
           : ['meadow', 'meadowSoil', 'leaf', 'shadow', 'vehicle', 'cracks'].includes(name)
             ? viewRadius
@@ -213,17 +236,31 @@ export async function createWorld(
         camera.position.y + Math.tan((elevation * Math.PI) / 180),
         focus.z - Math.cos(yaw),
       );
+    } else if(player.portrait) {
+      actor.update(player,dt,false);
+      const a = player.facing+player.orbit;
+      const y = player.y+(player.riding?1.628:1.596), d=player.portraitZoom;
+      camera.position.set(player.x+Math.sin(a)*d,y+player.portraitTilt*d,player.z-Math.cos(a)*d);
+      camera.lookAt(player.x,y,player.z);
     } else if (player.firstPerson) {
-      phase += (Math.min(4.5, player.speed) * dt * Math.PI) / (player.speed > 2.1 ? 1.28 : 0.7);
+      phase = player.stride * Math.PI * 2;
       sway += (Math.min(1, player.speed / 1.55) - sway) * (1 - Math.exp(-16 * dt));
       const eye = player.eyePose(phase, reduced.matches || sway < 0.01 ? 0 : sway);
       camera.position.set(eye.x, eye.y, eye.z);
       camera.lookAt(eye.tx, eye.ty, eye.tz);
       actor.update(player, dt, true);
     } else {
-      const pose = player.camera(dt);
+      const pose = player.camera(dt,camera.aspect);
       camera.position.set(pose.x, pose.y, pose.z);
-      camera.lookAt(player.x, pose.target, player.z);
+      if(!reduced.matches&&!pose.hide){
+        const weight=Math.min(1,player.speed/1.53)*(1-player.prone)*(player.riding?0:1);
+        const wave=player.stride*Math.PI*2;
+        const horizontal=.024*Math.sin(wave)*weight+(player.cinema?.008*Math.sin(t*2.83):0);
+        camera.position.x+=Math.cos(player.lookYaw)*horizontal;
+        camera.position.z+=Math.sin(player.lookYaw)*horizontal;
+        camera.position.y+=.019*weight*Math.sin(2*wave)+(player.cinema?.008*Math.sin(t*2.1):0);
+      }
+      camera.lookAt(pose.tx, pose.target, pose.tz);
       actor.update(player, dt, pose.hide);
     }
     if (stream) {
@@ -246,16 +283,26 @@ export async function createWorld(
     }
     camera.updateMatrixWorld();
     const conditions = weather(focus, camera, t, quality, study);
-    actor.shadows(conditions.dir, conditions.shadow);
+    leaves(focus,t,conditions,quality);
+    life(player,camera,dt,conditions,study);
+    actor.shadows(conditions.dir, conditions.shadow,conditions.day);
+    if(gpu && quality!=='Rendah' && t-shadowTick>(quality==='Tinggi'?.1:.24)){
+      gpu.shadowMap.needsUpdate=true;
+      shadowTick=t;
+    }
 
     clouds.position.copy(camera.position);
     mirror.update(camera, conditions, t, quality, scale);
-    renderer.render(scene, camera);
+    if(optics&&effects.natural)optics.draw(scene,camera,conditions,quality,scale,reduced.matches?0:player.turning);
+    else renderer.render(scene,camera);
     if (!study && player.speed > 0.15) {
       elapsed += dt;
       frames++;
       if (elapsed > 2.4) {
-        if (gpu && frames / elapsed < 27 && scale > 0.64) {
+        if(gpu && frames/elapsed>46 && scale<Math.min(settings.quality[quality].ratio,devicePixelRatio)){
+          scale=Math.min(settings.quality[quality].ratio,devicePixelRatio,scale+.08);
+          resize();
+        } else if (gpu && frames / elapsed < 27 && scale > 0.64) {
           scale = Math.max(0.64, scale * 0.84);
           resize();
         }
@@ -309,6 +356,7 @@ export async function createWorld(
         }
       });
       meshes.length = 0;
+      optics?.dispose();
       mirror.dispose();
       sun.shadow.dispose();
       gpu?.dispose();

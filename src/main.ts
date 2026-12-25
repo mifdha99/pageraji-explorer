@@ -1,13 +1,16 @@
+import { cleanScreen } from './cleanScreen';
+import { effects } from './optics.js';
 import { Explorer } from './controller';
 import { get, inputs } from './input';
-import { currentRoad, fromMeters, radius } from './geo';
+import { currentRoad, fromMeters, radius, mainX } from './geo';
 import { settings, comparisons, type Quality } from './config';
-import { radar, places } from './radar';
-import { advance } from './climate';
+import { radar, places, distanceLabel, markPoint } from './radar';
+import { advance, climate, makeClimate } from './climate';
 import { atmospherePanel } from './panel';
 import { toggleAudio, hush, soundStep } from './audio.js';
 import type { createWorld } from './world';
 const player = new Explorer();
+const destination=get('destination');
 const view = get<HTMLCanvasElement>('view'),
   play = get<HTMLButtonElement>('play'),
   panel = get<HTMLDialogElement>('panel');
@@ -76,13 +79,34 @@ function sources() {
 }
 function hud() {
   const d = player.distance;
+  const bike=get('bike'), speed=get('velocity');
+  const riding=player.riding;
+  if (bike.dataset.mode!==String(riding)) {
+    bike.dataset.mode=String(riding);
+    bike.setAttribute('aria-pressed',String(riding));
+    bike.setAttribute('aria-label',riding?'Turun dari sepeda':'Naik sepeda');
+    bike.querySelector('span')!.textContent=riding?'Turun':'Sepeda';
+    get('run').querySelector('span')!.textContent=riding?'Cepat':'Lari';
+    get('run').setAttribute('aria-label',riding?'Kayuh cepat':'Lari otomatis');
+  }
+  const target=distanceLabel(player);
+  destination.hidden=!target;
+  if(target!==destination.textContent)destination.textContent=target;
+  get('moves').hidden=riding||player.portrait;
+  get('glance').hidden=player.portrait;
+  get('duck').setAttribute('aria-pressed',String(player.stance==='duck'));
+  get('prone').setAttribute('aria-pressed',String(player.stance==='prone'));
+  get('jump').setAttribute('aria-pressed',String(player.airborne));
+  speed.hidden=!riding || player.portrait;
+  if(riding) speed.textContent=Math.round(player.speed*3.6)+' km/j';
+  get('portrait').setAttribute('aria-pressed',String(player.portrait));
   get('meters').textContent = d.toFixed(1).replace('.', ',') + ' m';
   get('street').textContent = currentRoad(player.x, player.z);
   get('edge').hidden = !player.nearEdge;
   sources();
   drawMap(player, world?.credits !== undefined);
   if (debug.checked && world) {
-    const { x, z, y, yaw, speed } = player;
+    const { x, z, y, lookYaw:yaw, speed } = player;
     diagnostic.textContent = [
       fps.toFixed(1) + ' FPS · ' + world.backend,
       quality + ' · ' + view.width + '×' + view.height,
@@ -116,6 +140,16 @@ function street() {
       '&heading=' +
       Math.round(((((player.yaw * 180) / Math.PI) % 360) + 360) % 360);
   }
+}
+for(const key of ['natural','life'] as const){
+  const option=get<HTMLInputElement>(key);
+  try{effects[key]=localStorage.getItem('pageraji-'+key)!=='off';}catch{}
+  option.checked=effects[key];
+  option.onchange=()=>{
+    effects[key]=option.checked;
+    try{localStorage.setItem('pageraji-'+key,option.checked?'on':'off');}catch{}
+    if(key==='natural')world?.change(quality);
+  };
 }
 const qualityButtons = [...document.querySelectorAll<HTMLButtonElement>('#quality button')];
 function syncQuality() {
@@ -244,6 +278,7 @@ get('exploreHere').onclick = () => {
   }
   game = true;
   leaveStudy();
+  hideControls.start();
   input.clear();
 };
 get('original').onclick = () => {
@@ -251,16 +286,44 @@ get('original').onclick = () => {
   else notice('Street View memerlukan koneksi internet.');
 };
 get('local').onclick = () => showStudy(false);
-const input = inputs(player, active, reset, menu);
+const input = inputs(player, active, reset, menu, notice);
+const hideControls=cleanScreen(active,view);
 const pov = get<HTMLButtonElement>('pov');
 function switchView() {
   if (!active()) return;
   player.switchView();
   pov.setAttribute('aria-pressed', String(player.firstPerson));
-  pov.querySelector('span')!.textContent = player.firstPerson ? 'Orang ketiga' : 'Orang pertama';
+  pov.querySelector('span')!.textContent = player.firstPerson ? 'TPP' : 'FPP';
+  pov.setAttribute('aria-label',player.firstPerson?'Kamera orang ketiga':'Kamera orang pertama');
   notice(player.firstPerson ? 'Kamera orang pertama' : 'Kamera orang ketiga', 1200);
 }
 pov.onclick = switchView;
+function toggleBike(){
+  if(!active())return;
+  input.clear();
+  if(!player.mount()) {notice('Cari ruang yang lebih lebar untuk naik sepeda.',2000);return;}
+  if(player.riding&&player.firstPerson)switchView();
+  notice(player.riding ? (query.matches?'Atas untuk kayuh · Kiri/kanan belok · Bawah rem':'W kayuh · A/D belok · S rem · Shift cepat'):'Jalan kaki',2400);
+  hud();
+}
+get('bike').onclick=toggleBike;
+addEventListener('keydown',e=>{
+  if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyB')toggleBike();
+});
+function inspectCharacter(){
+  if(!active())return;
+  if(player.airborne)return;
+  player.stand();
+  player.prone=player.duck=player.landing=0;
+  player.cruise=player.vx=player.vz=player.speed=0; player.orbit=0; player.portraitTilt=.04;player.portraitZoom=.86;
+  player.portrait=!player.portrait;
+  input.clear();
+  hud();
+}
+get('portrait').onclick=inspectCharacter;
+addEventListener('keydown',e=>{
+  if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyC')inspectCharacter();
+});
 addEventListener('keydown', (event) => {
   if (event.code === 'KeyV' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)
     switchView();
@@ -319,6 +382,21 @@ get('skyButton').onclick = get('climateMenu').onclick = () => openTool(atmospher
 get('mapMenu').onclick = get('locate').onclick = () => {
   if (game) openTool(travel);
 };
+const mapCanvas=get<HTMLCanvasElement>('largeMap');
+mapCanvas.onclick=e=>{
+  const box=mapCanvas.getBoundingClientRect();
+  if(!markPoint((e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height)){
+    get('pinLabel').textContent='Pilih titik di dalam garis batas.';return;
+  }
+  get('pinLabel').textContent='Tujuan ditandai di minimap';
+  get('unpin').hidden=false;
+  largeMap(player,false);
+};
+get('unpin').onclick=()=>{
+  markPoint();get('unpin').hidden=true;
+  get('pinLabel').textContent='Ketuk peta untuk menandai tujuan.';
+  largeMap(player,false);
+};
 places.forEach((place, i) => {
   const el = document.createElement('button');
   el.innerHTML = '<b>' + (i + 1) + '</b>' + place.label;
@@ -359,10 +437,47 @@ get('full').onclick = async () => {
 };
 for (const el of document.querySelectorAll('.radius')) el.textContent = radius + ' m';
 street();
+let introTime=0;
+function endIntro(){
+  if(!player.cinema)return;
+  player.cinema=false;
+  document.body.classList.remove('cinema');
+  input.clear();
+}
+addEventListener('pointerdown',endIntro,true);
+addEventListener('keydown',endIntro,true);
+get('route85').onclick = () => {
+  if (!ready) return;
+  play.click();
+  const z=-1.43;
+  const start={x:mainX(z)+1.71,z,yaw:-1.29};
+  if(!player.relocate(start)) {player.relocate(places[8]);return;}
+  Object.assign(climate,makeClimate({preset:'Usai hujan',minute:1045,values:[21,0,18,43,98]}));
+  syncAtmosphere();
+  if(player.firstPerson)switchView();
+  player.cinema=true;introTime=0;
+  document.body.classList.add('cinema');
+  if(get('audio').getAttribute('aria-pressed')!=='true')get('audio').click();
+  hud();
+};
+function intro(dt:number){
+  introTime+=dt;
+  const t=introTime;
+  if(t>2.87){
+    const heading=Math.atan2(player.autoX-player.x,player.z-player.autoZ);
+    const end=-.35,blend=Math.min(1,Math.max(0,(t-7.45)/1.98));
+    const desired=heading+(end-heading)*blend*blend*(3-2*blend);
+    const delta=Math.atan2(Math.sin(desired-player.view),Math.cos(desired-player.view));
+    player.view+=delta*(1-Math.exp(-dt*(t<4.2?2.48:5.2)));
+  }
+  if(t>10.4)endIntro();
+  return {forward:t>.36&&t<2.77?1:0,right:0,run:false};
+}
 play.onclick = () => {
   if (!ready) return;
   game = true;
   document.body.dataset.screen = 'game';
+  hideControls.start();
   prev = benchStart = performance.now();
   frameCount = 0;
   hud();
@@ -371,6 +486,7 @@ function fail(s: string) {
   ready = false;
   game = false;
   disposed = true;
+  hideControls.restore();
   cancelAnimationFrame(frameId);
   document.body.dataset.screen = 'home';
   load.hidden = true;
@@ -389,7 +505,11 @@ function loop(now: number) {
       advance(Math.min(1, Math.max(0, rawDt)), Date.now());
       syncAtmosphere();
     }
-    if (active()) soundStep(player.step(dt, input.read(dt)), player);
+    if (active()) {
+      const motion=player.cinema?intro(dt):input.read(dt);
+      if (motion.forward || motion.right) player.portrait=false;
+      soundStep(player.step(dt,motion),player);
+    }
     elapsed += dt;
     if (!world.draw(dt, elapsed)) {
       ready = false;
@@ -435,6 +555,7 @@ async function start() {
     ready = true;
     load.hidden = true;
     play.disabled = false;
+    get('route85').hidden = world.credits !== undefined;
     get<HTMLButtonElement>('skyButton').disabled = false;
     for (const btn of buttons) btn.disabled = world.credits !== undefined;
     const slug = new URLSearchParams(location.search).get('lihat');
