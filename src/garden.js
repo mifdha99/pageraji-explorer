@@ -68,7 +68,7 @@ function tree(x, z, h, detail = true) {
   const X = x + rnd(-0.56, 0.56),
     Z = z + rnd(-0.6, 0.62),
     Y = h * rnd(0.34, 0.458),
-    r = h * rnd(0.017, 0.027);
+    r = h * rnd(0.017, 0.027) * (dist(x, z) < 26 ? 0.648 : 1);
   const tone = sample([
     [1.25, 1.18, 1.28],
     [1.38, 1.29, 0.94],
@@ -170,91 +170,160 @@ function palm(x, z, h) {
   for (let j = 0; j < 4; j++)
     root.bulb(X + sin(j * 2) * 0.17, h - 0.26, Z + cos(j * 2) * 0.15, 0.14, 0.185, 0.14, '#677142');
 }
+// Stem layer under the leaf crowns on the retaining bank.
+function cassava(x, z, h) {
+  const Y = h * 0.44;
+  for (let j = 0; j < 4; j++) {
+    const px = x + rnd(-0.31, 0.28),
+      pz = z + rnd(-0.32, 0.31);
+    root.rod([px, 0, pz], [px + rnd(-0.13, 0.19), Y + 0.28, pz + 0.065], 0.025, 0.019, '#887557', 4);
+  }
+  bush(x, z, h - Y, false, Y - 0.117);
+  sprig(x, Y - 0.191, z, h * 0.64, h * 0.61, pi * 0.44, 0.083, 0, [0.74, 0.87, 0.58], 0.117);
+}
+const court = (x, z) => z > 26 && z < 39.5 && x > mainX(z) + 1.84 && x < 22;
+function sapling(x, z, h) {
+  root.rod([x, 0, z], [x + 0.067, h * 0.82, z + 0.25], 0.059, 0.013, '#7d7355', 5);
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4,
+      y = h * (0.59 + 0.059 * i),
+      X = x + 0.73 * sin(a),
+      Z = z + 0.71 * cos(a);
+    root.rod([x + 0.044, y - 0.72, z + 0.164], [X, y, Z], 0.022, 0.009, '#786d56', 4);
+    sprig(X, y - 0.27, Z, 1.46, 0.89, a, 0.1, 0, [0.77, 0.86, 0.54], 0.125);
+  }
+  root.block(x, z, 0.084, 0.094, h * 0.9);
+}
 export function gardens() {
   const ok = (x, z, r = 1) => roadDistance(x, z) > r && !obstacle(x, z, Math.min(0.97, r));
   const plant = (x, z, h, fn) => {
     if (ok(x, z, 0.39)) fn(x, z, h);
   };
-  // Principal silhouette looking into the western lane. Red ti plants below
-  // taller bananas on the left, open view towards the raised porch on the right.
+  // Keep sightlines across the raised yard and the passage between buildings.
   for (const [x, z, h] of [
-    [-7.86, -0.82, 10.3],
-    [-0.45, 4.82, 9.54],
-    [10.15, 2.29, 9.42],
-    [16, 0.65, 10.9],
+    [-6.17, -1.95, 9.63],
+    [-12.21, -2.38, 11.56],
+    [-21.08, -3.9, 9.18],
     [-41.54, -13.58, 9.67],
     [-45, -6.95, 11.6],
-    [-11.8, -7.53, 8.42],
-    [-9.21, -8.12, 6.43],
-    [0.82, -9.26, 7.61],
-    [-17.61, -2.71, 9.95],
-    [-19, -11.03, 8.65],
-    [-26, -8.34 - 3.42, 9.7],
+    [-22.72, -13.1, 9.95],
     [-35, 1.2, 8.2],
-    [14.2, -6.8, 8.6],
+    [13.98, -6.8, 8.6],
     [14.56, 1.6, 9.14],
-    [12.14, 8.74, 8.25],
-    [14.66, -19, 11],
-    [1.6, -28.74, 11.6],
-    [4, -25.27, 9.1],
+    [14.6, 8.74, 8.25],
+    [16.55, -19, 11],
+    [1.6, -30.15, 10.6],
     [-7.45, 9.21, 10],
     [-16.77, 20, 9.55],
     [29.4, 2.9, 12],
-    [4, 15, 7.62],
+    [18.15, 43.75, 11.2],
+    [9.71, 42.7, 8.45],
+    [3.1, 15, 7.62],
     [-52, -9, 11],
+    [19.1, -26.5, 8.91],
+    [20, -14.26, 13.31],
+    [-19.95, -7.27, 8.53],
+    [36.91, 34.5, 8.914],
+    [32.3, 31.87, 11.7],
   ])
     plant(x, z, h, tree);
   for (const [x, z, h] of [
     [-2.62, 6.9, 12.45],
-    [-10.5, -9, 12.45],
+    [-10.7, -9.13, 11.87],
     [-17.2, -22.15, 11.5],
-    [3.05, -15.61, 13.16],
+    [2.48, -15.61, 12.3],
     [2.68, -19.35, 10.84],
     [17, -7, 13],
     [19, 1, 10.4],
     [-24, -16, 13],
     [-28, 3, 12],
     [-0.28, 12, 9.8],
-    [11, 12, 14.1],
+    [13.8, 12, 13.1],
     [-1.52, -24.36, 12],
     [-27, -19, 13],
     [-23, -4.2, 10.7],
+    [4.65, -33.2, 14.9],
+    [14.7, 44.9, 10.71],
+    [3.76, 39.54, 10.51],
   ])
     plant(x, z, h, palm);
   for (const [x, z, h] of [
-    [2.63, 0.75, 4.27],
-    [0.32, 0.49, 4.27],
+    [2.44, 1.045, 4.13],
+    [0.032, 0.137, 3.93],
     [3.58, 3.31, 4.6],
-    [-2, 1.17, 4.89],
+    [-2, 1.17, 4.49],
     [-4.85, 0.23, 3.87],
     [-0.55, 2.69, 4.37],
-    [3.96, -9.95, 3.88],
-    [1.53, -17, 4.25],
+    [4.01, -9.451, 4.08],
+    [1.53, -23.62, 4.25],
     [14.29, 2.54, 3.9],
-    [12.06, -12.15, 4.1],
+    [15.29, -12.15, 4.1],
     [-13, -1.46, 4.18],
     [-21, 1, 4.5],
-    [1, -25.22, 4.41],
+    [3.31, -24.3, 4.41],
+    [10.89, 35.354, 2.729],
+    [9.48, 39.75, 4.08],
+    [10.7, 21.75, 3.88],
+    [12.44, 14.65, 4.011],
+    [14.8, -23.4, 4.41],
+    [3.35, 7.44, 4.125],
+    [1.29, 17.47, 3.96],
   ])
     plant(x, z, h, banana);
-  for (let i = -12; i < 4.39; i += 0.87) {
-    bush(i, westZ(i) + rnd(2.44, 2.89), rnd(0.97, 1.68), false, 0.31);
-    if (i > -5) bush(i, westZ(i) + rnd(3.49, 3.87), rnd(1.64, 2.51));
+  sapling(-3.61, westZ(-3.61) - 3.8, 4.561);
+  sapling(2.83, westZ(2.83) - 3.774, 4.396);
+  for (let j = 0; j < 26; j++) {
+    const x = rnd(-9.77, 4.85),
+      z = westZ(x) - rnd(2.81, 3.47);
+    bush(x, z, rnd(0.26, 0.595));
   }
-  for (const x of [4.11, 3.29, 1.79, 0.54, -0.87, -5.74, -10, -10.69])
-    bush(x, westZ(x) + 2.13, rnd(0.79, 1.34), true, 0.26);
-  for (let i = -14; i < 5; i += 0.83) {
-    if (i < -3.4 || i > 1.34) bush(i, westZ(i) - rnd(3.16, 3.82), rnd(0.56, 1.68), false, 0.12);
-    bush(i, westZ(i) - rnd(2.07, 2.62), rnd(0.25, 0.78));
+  for (let j = 0; j < 195; j++) {
+    const x = rnd(-11.84, 4.67),
+      z = westZ(x) - rnd(2.32, 4.621);
+    sprig(x, -0.045, z, 0.73, rnd(0.234, 0.58), rnd(0, pi), 0.127, 2, [0.58, 0.75, 0.53], 0, 'meadow');
   }
-  for (let z = -26; z < 30; z += 1.07) {
-    if (z < -0.78 || z > 3.32) bush(mainX(z) + rnd(3.12, 3.91), z, rnd(1.21, 1.85), false);
-    if (z < -6.3 || z > -0.12) bush(mainX(z) - rnd(3.47, 4.26), z, rnd(1.56, 2.29), z > 0 && z < 2, 0.13);
+  for (let j = 0; j < 26; j++) {
+    const x = rnd(-8.8, 5.28);
+    bush(x, westZ(x) + rnd(2.08, 2.45), rnd(0.57, 1.126), false, rnd(0.186, 0.332));
   }
+  for (const x of [-0.33, 1.23, 1.91, 2.84]) {
+    bush(x, westZ(x) + 2.16, rnd(0.89, 1.319), true, 0.341);
+  }
+  for (let z = -24; z < -10.35; z += 0.776) {
+    bush(mainX(z) - 4.64, z, rnd(1.46, 2.227), false, 0.345);
+    bush(mainX(z) - 3.59, z, rnd(0.312, 0.688));
+  }
+  for (let z = 38; z < 45; z += 0.87) bush(10.8, z, rnd(1.13, 2.224));
+  for (let j = 0; j < 11; j++) bush(28 + 0.64 * j, 31.235, rnd(1.05, 2.244));
+  sapling(11.49, 26.256, 4.47);
+  for (let i = 0; i < 7; i++) bush(4.44 + 0.57 * cos(i), -1.117 + 0.85 * sin(i), 1.157, false, 0.129);
+  for (let z = 26.7; z < 39.2; z += 0.615) {
+    if (z > 28.6 && z < 36.7) continue;
+    bush(mainX(z) + 4.293, z, 0.47);
+  }
+  for (let i = -11.79; i < 4.39; i += 0.88) {
+    bush(i, westZ(i) + rnd(2.51, 2.89), rnd(0.91, 1.53), false, 0.358);
+    if (i > -5) cassava(i, westZ(i) + rnd(3.53, 3.97), rnd(1.99, 2.93));
+  }
+  for (const x of [3.75, -3.79, -8.76]) bush(x, westZ(x) + 2.25, rnd(0.71, 1.255), true, 0.326);
+  for (let i = -18; i < 5; i += 0.773) {
+    if (i < -6.19 || i > 2.15) bush(i, westZ(i) - rnd(3.81, 4.07), rnd(0.412, 1.186));
+    if (i < 3.3) bush(i, westZ(i) - rnd(2.741, 3.28), rnd(0.23, 0.517));
+  }
+  for (let z = -40; z < 48; z += 0.93) {
+    if (z < 2.7 || z > 39.7 || (z > 12.84 && z < 17.561) || (z > 19.5 && z < 23.24))
+      bush(mainX(z) + rnd(2.791, 3.577), z, rnd(0.766, 1.39));
+    if (z < -27.4 || (z > -24.1 && z < -8.47) || (z > -0.021 && z < 35.3)) {
+      const x = mainX(z) - rnd(3.872, 4.462);
+      if (z > 0 || z < -10.38) cassava(x, z, z < 0 ? rnd(1.67, 2.173) : rnd(2.05, 2.76));
+      if (z > 1.1) bush(mainX(z) - 3.461, z, rnd(0.795, 1.27), z < 2, 0.381);
+    }
+  }
+  for (let z = -14; z < 3; z += 0.83) bush(mainX(z) + rnd(4.96, 5.639), z, rnd(1.45, 2.465));
   for (let i = 0; i < 176; i++) {
     const x = rnd(-124, 61),
       z = rnd(-123, 124);
-    if (!ok(x, z, 3.4) || dist(x, z) < 22) continue;
+    if (!ok(x, z, 3.4) || (x > -25 && x < 26 && z > -42 && z < 45)) continue;
     if (i % 4 === 0) palm(x, z, rnd(8, 15));
     else tree(x, z, rnd(7, 14), dist(x, z) < 78);
   }
@@ -266,7 +335,7 @@ export function gardens() {
   for (const m of [false, true])
     for (let k = -107; k < (m ? 109 : -16); k += 1.56)
       for (const s of [-1, 1]) {
-        if (m && Math.abs(k) < 22) continue;
+        if (m && k > -41 && k < 47) continue;
         const x = m ? mainX(k) + s * rnd(3.44, 6.37) : k;
         const z = m ? k : westZ(k) + s * rnd(2.43, 5.41);
         if (!ok(x, z, 0.74)) continue;
@@ -282,16 +351,6 @@ export function gardens() {
       if (ok(i, z, 0.51)) tree(i, z, 8.32 + 1.72 * cos(i), false);
       bush(i, westZ(i) + side * 2.71, 1.93);
     }
-  for (const [x, z] of [
-    [2.33, -7.72],
-    [4.22, -6.89],
-    [-12, -8.37],
-    [2.6, 1.19],
-    [-3.1, 1.8],
-  ]) {
-    bush(x, z, 1.03);
-    bush(x + 0.37, z + 0.38, 0.77);
-  }
   // Groundcover softens the gravel / grass join.
   for (let i = 0; i < 83; i++) {
     const x = 5 - i * 0.365;
@@ -315,10 +374,10 @@ export function gardens() {
   for (let i = 0; i < 1710; i++) {
     const m = rnd() < 0.61,
       t = i < 668 ? rnd(-21, 5) : m ? rnd(-108, 108) : rnd(-110, 4);
-    const off = sample([-1, 1]) * (rnd(0.13, 1.73) + (m ? 2.125 : 1.39));
+    const off = sample([-1, 1]) * (rnd(0.13, 1.73) + (m ? 1.775 : 1.24));
     const x = m ? mainX(t) + off : t,
       z = m ? t : westZ(t) + off;
-    if (roadDistance(x, z) < 0.13) continue;
+    if (court(x, z) || roadDistance(x, z) < 0.13) continue;
     const h = rnd(0.103, 0.387),
       a = rnd(0, pi);
     sprig(x, -0.026, z, 0.47, h, a, 0.023, 2, [0.55, 0.7, 0.53], 0, 'meadow');
@@ -435,7 +494,7 @@ export function plantEdges() {
         const p = new Plot(X, Z, yaw);
         const depth = half + rnd(0.23, 0.56);
         const [sx, sz] = p.xz(0, depth * side);
-        if (roadDistance(sx, sz) < 0.14 || obstacle(sx, sz, 0.18)) continue;
+        if (court(sx, sz) || roadDistance(sx, sz) < 0.14 || obstacle(sx, sz, 0.18)) continue;
         const h = rnd(0.14, 0.54),
           clump = rnd();
         if (clump > 0.56) {

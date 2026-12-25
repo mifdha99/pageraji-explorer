@@ -13,8 +13,8 @@
       content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 500 meter. Atur jam, hujan, matahari dan kabut langsung saat bermain."
     />
     <link rel="icon" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-MWyYWh67.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BtdnU30r.css">
+    <script type="module" crossorigin src="./assets/index-BoKP8wVh.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DdJShuLj.css">
   </head>
   <body data-screen="home">
     <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
@@ -232,10 +232,11 @@
         <summary>Data lokasi dan batas akurasi</summary>
         <p id="accuracy">
           Rekonstruksi memakai jalan dan 393 tapak bangunan dari OpenStreetMap, termasuk latar di luar radius
-          500 m. Satu ruas di timur digeser sekitar 2,5 m agar dapat dilalui. Panorama Juni 2015 menjadi acuan
-          suasana. Fasad, tinggi, lebar jalan, talud, vegetasi, lampu dan motor adalah perkiraan. Waktu dan
-          cuaca disimulasikan. Posisi kamera Google berbeda dari simpang OSM. Permukaan fotorealistis Google
-          belum terverifikasi di sini.
+          500 m. Satu ruas di timur digeser sekitar 2,5 m agar dapat dilalui. Lima bangunan di sekitar simpang
+          ditata khusus dengan acuan visual Juni 2015. Dinding 65 bangunan mengikuti poligon yang tidak
+          beraturan. Fasad, tinggi, talud, selokan, vegetasi dan kendaraan masih perkiraan. Lebar model gang
+          2,48 m dan jalan utama 3,55 m. Waktu dan cuaca disimulasikan. Posisi kamera Google berbeda dari
+          simpang OSM. Permukaan fotorealistis Google belum terverifikasi di sini.
         </p>
         <p>
           Pin
@@ -255,13 +256,13 @@
           >Sumber dan lisensi ↗</a
         >
       </details>
-      <button id="studyMenu" class="streetLink compare" disabled>Bandingkan simpang · Juni 2015</button>
+      <button id="studyMenu" class="streetLink compare" disabled>Bandingkan · Juni 2015</button>
       <a class="streetLink nearby" target="_blank" rel="noopener"
         >Street View di dekat karakter <svg><use href="#i-ext" /></svg
       ></a>
       <button class="primary" id="resume">Kembali</button>
     </dialog>
-    <section id="study" hidden aria-label="Perbandingan simpang">
+    <section id="study" hidden aria-label="Bandingkan dengan panorama">
       <div class="studyBar">
         <div class="studyTitle">Jl. Gedong Papak <small>Pageraji · Juni 2015</small></div>
         <div class="switch">
@@ -281,8 +282,12 @@
           <svg><use href="#i-close" /></svg>
         </button>
       </div>
+      <nav id="directions" aria-label="Titik pembanding"></nav>
       <div id="reference" hidden></div>
-      <div id="caption">Geser untuk melihat sekitar · Simpang OSM</div>
+      <div id="caption">
+        <span>Rekonstruksi perkiraan · Geser untuk melihat sekitar</span
+        ><button id="exploreHere">Jelajah dari sini</button>
+      </div>
     </section>
   </body>
 </html>

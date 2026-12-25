@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mats, meshes } from './kit.js';
-import { extent, pitchM, slopeAt } from './surface';
+import { extent, pitchM, slopeAt, cuts, subdivided, localOffset } from './surface';
 import relief from './relief.json';
 import { height, roadDistance, obstacle, dist, roads, radius } from './geo';
 import { imageMap, Plot, root, lamplight, rnd, sin, cos, tau, sample, shade, material } from './kit.js';
@@ -59,7 +59,7 @@ function strip({ path, width }, id) {
     return { x: (z - v) / len, z: (u - x) / len, len };
   });
   const crown = [
-    -half - 0.72,
+    -half - 0.52,
     -half,
     -half + 0.135,
     -half * 0.69,
@@ -71,11 +71,11 @@ function strip({ path, width }, id) {
     half * 0.69,
     half - 0.135,
     half,
-    half + 0.72,
+    half + 0.52,
   ];
   const tint = [0.45, 0.79, 1.02, 0.91, 0.79, 0.94, 0.99, 0.9, 0.79, 0.92, 0.99, 0.74, 0.46];
   const y = id === 0 ? 0.042 : id === 1 ? 0.039 : 0.034 - id * 0.00034;
-  const base = id === 1 ? [1.49, 1.4, 1.26] : [1.31, 1.29, 1.27];
+  const base = id === 1 ? [1.85, 1.623, 1.392] : [1.395, 1.333, 1.227];
   let lamp = 19;
   for (let i = 0; i < normals.length; i++) {
     const [x, z] = path[i],
@@ -215,7 +215,8 @@ function soil(scene) {
           uv.push(X / 6.08, -Z / 6.08);
           normals.push(-grad.x * scale, scale, -grad.z * scale);
           const k = i + j * (n + 1);
-          if (i < n && j < n) index.push(k, k + n + 1, k + 1, k + n + 1, k + n + 2, k + 1);
+          if (i < n && j < n && !subdivided(X, Z))
+            index.push(k, k + n + 1, k + 1, k + n + 1, k + n + 2, k + 1);
         }
       const g = new T.BufferGeometry();
       for (const [key, array, stride] of [
@@ -238,6 +239,48 @@ function soil(scene) {
 export function ground(scene) {
   material('cracks');
   soil(scene);
+  // Small tiles follow the actual cross-section instead of putting a
+  // dark rectangle on flat turf. Batch each 4 m tile to cull it independently.
+  for (const { x, z, n, step } of cuts) {
+    const v = [],
+      color = [],
+      uv = [],
+      index = [];
+    for (let j = 0; j <= n; j++)
+      for (let i = 0; i <= n; i++) {
+        const X = x + i * step,
+          Z = z + j * step,
+          offset = localOffset(X, Z);
+        const wet = Math.min(1, -Math.min(0, offset) * 4),
+          dry = Math.min(1, Math.max(0, offset) * 2);
+        v.push(X, height(X, Z), Z);
+        uv.push(X / 6.08, -Z / 6.08);
+        const m = 0.86 + 0.14 * cos(0.123 * X + 0.059 * Z) + 0.06 * sin(0.33 * Z) * sin(0.22 * X);
+        color.push(
+          m * (1.18 - wet * 0.94 + dry * 0.14),
+          m * (1.33 - wet * 0.94 - dry * 0.26),
+          m * (0.97 - wet * 0.56 - dry * 0.06),
+        );
+        const k = j * (n + 1) + i;
+        if (i < n && j < n) index.push(k, k + n + 1, k + 1, k + n + 1, k + n + 2, k + 1);
+      }
+    const g = new T.BufferGeometry();
+    for (const [key, array, stride] of [
+      ['position', v, 3],
+      ['color', color, 3],
+      ['uv', uv, 2],
+    ])
+      g.setAttribute(key, new T.Float32BufferAttribute(array, stride));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const tile = new T.Mesh(g, mats.grass);
+    tile.receiveShadow = true;
+    tile.matrixAutoUpdate = false;
+    tile.name = 'grass';
+    scene.add(tile);
+    meshes.push([tile, 'grass']);
+  }
   roads.forEach(strip);
   const ticks = Math.ceil((radius * tau) / 2.32);
   for (let i = 0; i < ticks; i++) {

@@ -1,6 +1,9 @@
-import { mainX, westZ, originalCount, homes, schools, corner, dist } from './geo';
-import { root, Plot, sample, rnd, pi, cos, sin, shade, label, wall, panel, lamplight } from './kit.js';
+import { mainX, westZ, originalCount, homes, schools, dist } from './geo';
+import { root, Plot, sample, rnd, pi, cos, sin, shade, wall, panel, lamplight } from './kit.js';
 
+import { contourHouse } from './outline.js';
+import { specialHouse } from './houses.js';
+import { regionalHeight } from './surface';
 const ivory = '#c7bca8',
   wood = '#78412b';
 const colors = ['#f0daaf', '#eedebf', '#c7d8bf', '#f8e4b4', '#eceacb', '#a0cdbd', '#ffd692', '#c5e2e3'];
@@ -65,18 +68,18 @@ function windowFrame(p, x, y, z, w, h, c) {
   p.box(x, y + h / 2 + 0.056, z + 0.083, w + 0.18, 0.08, 0.157, c);
 }
 function house(b) {
+  if (specialHouse(b, roof) || contourHouse(b)) return;
   const { x, z, yaw, w, d, id } = b,
-    p = new Plot(x, z, yaw),
-    special = b === corner;
+    p = new Plot(x, z, yaw);
   const tk = schools.includes(id),
     f = d / 2,
     wide = dist(x, z) < 51;
-  const base = special ? 0.92 : rnd(0.19, 0.47),
-    h = base + (tk ? 3.48 : special ? 3.11 : rnd(2.83, 3.47));
-  const porch = special ? 1.98 : Math.min(d * 0.25, rnd(1.24, 2.13)),
+  const base = rnd(0.19, 0.47),
+    h = base + (tk ? 3.48 : rnd(2.83, 3.47));
+  const porch = Math.min(d * 0.25, rnd(1.24, 2.13)),
     face = f - porch;
   p.levelHouse(w, d, base);
-  const paint = special ? '#f7f2dd' : tk ? '#edcc92' : sample(colors);
+  const paint = tk ? '#edcc92' : sample(colors);
   const frame = tk ? '#447260' : sample([wood, '#5b473c', '#876348', '#607772', '#4c564a']);
   const body = shade(paint, 1.17);
   p.box(0, (h + base) / 2 - 0.059, -porch / 2, w, h - base - 0.08, d - porch, '#bdb4a1');
@@ -95,21 +98,20 @@ function house(b) {
     if (wide || d > 13)
       for (const u of [-1, 1])
         windowFrame(flank, u * (d - porch) * 0.226, base + 1.585, 0.021, 1.47, 1.53, frame);
-    if (id % 2 === 0)
-      flank.box(0, base + 0.19, 0.027, d - porch, 0.38, 0.056, special ? '#a19982' : '#807465');
+    if (id % 2 === 0) flank.box(0, base + 0.19, 0.027, d - porch, 0.38, 0.056, '#807465');
   }
   roof(
     p,
     h,
     w,
     d,
-    Math.min(3.28, Math.min(w, d) * (special ? 0.205 : rnd(0.21, 0.32))),
+    Math.min(3.28, Math.min(w, d) * rnd(0.21, 0.32)),
     sample(['#d1aca3', '#d6c1ab', '#c7aba3', '#cda692', '#d8c0aa']),
   );
   if (dist(x, z) > 112) return;
-  const count = Math.max(2, Math.round(w / (special ? 3.65 : 3.5)));
-  const col = tk ? '#538471' : special ? '#e3dfd1' : sample(['#dad1bc', '#a6987c', '#d7c8b0', '#786459']);
-  const skirting = tk ? '#4e8065' : special ? '#685049' : '#877461';
+  const count = Math.max(2, Math.round(w / 3.5));
+  const col = tk ? '#538471' : sample(['#dad1bc', '#a6987c', '#d7c8b0', '#786459']);
+  const skirting = tk ? '#4e8065' : '#877461';
   for (let i = 0; i <= count; i++) {
     const X = (w - 0.45) * (i / count - 0.5);
     p.box(X, (base + h) / 2 - 0.08, f - 0.16, 0.2, h - base - 0.09, 0.22, col);
@@ -150,9 +152,9 @@ function house(b) {
       p.block(mid, f + 0.23 + n * 0.138, 2.09, 0.29 * n + 0.16, base);
     } else {
       windowFrame(p, mid, base + 1.54, face + 0.02, Math.min(w / count - 0.6, 2.04), 1.66, frame);
-      if (wide && (special || i % 2 === 0)) {
-        const y = base + (special ? 0.698 : 0.021),
-          depth = f - (special ? 0.16 : 0.52);
+      if (wide && i % 2 === 0) {
+        const y = base + 0.021,
+          depth = f - 0.52;
         // Small clay planters placed on the ledge or porch slab.
         for (const s of [-1, 1]) {
           const cx = mid + s * 0.59,
@@ -188,10 +190,6 @@ function house(b) {
           }
         }
       }
-      if (special) {
-        p.box(mid, base + 0.31, f - 0.16, (w - 0.45) / count - 0.16, 0.62, 0.17, '#a29980');
-        p.box(mid, base + 0.654, f - 0.16, (w - 0.45) / count - 0.14, 0.072, 0.237, '#5d4338');
-      }
     }
   }
   if (wide) {
@@ -216,36 +214,124 @@ function bank(x, z, yaw, len, h, cap = false) {
 }
 function junction() {
   const lane = -Math.atan2(19.354, 111.79);
-  bank(-3.76, westZ(-3.76) + 2.08, lane, 16, 0.52);
-  bank(mainX(7) - 3.48, 7, pi / 2 - 0.129, 14.35, 0.52);
-  bank(-6.7, westZ(-6.7) - 3.94, lane, 11.84, 0.64, true);
-  bank(mainX(-13.21) - 3.04, -13.21, pi / 2 - 0.129, 13.8, 0.67);
-  const wallAngle = pi / 2 - 0.129;
-  for (const z of [-5.36, 0.33]) {
-    const p = new Plot(mainX(z) - 2.41, z, wallAngle);
-    p.box(0, 0.29, 0, 1.5, 0.57, 0.24, '#b3b0a7');
-    wall(p, 0, 0.03, 0.134, 1.5, 0.532, false, [0.99, 1.03, 1.13]);
-    p.block(0, 0, 1.53, 0.25, 0.6);
-  }
-  // Dark bed of a roadside swale. The verge remains level for the controller.
-  const swale = new Plot(0.77, westZ(0.77) - 2.48, lane);
-  swale.ground(0, 0, 9.33, 0.79, [0.42, 0.51, 0.49], 'gravel', 0.021, 1.95);
-  for (let k = 0; k < 48; k++) {
-    const x = rnd(-4.66, 4.62),
-      s = rnd(0.071, 0.174);
-    swale.bulb(
-      x,
-      0.042,
-      sample([-1, 1]) * rnd(0.32, 0.43),
-      s,
-      s * 0.75,
-      s * 0.91,
-      sample(['#797563', '#615c4e', '#737751']),
+  bank(-3.156, westZ(-3.156) + 2.087, lane, 17.605, 0.473);
+  for (let j = 0; j < 127; j++) {
+    const u = rnd(-11.34, 5.44),
+      r = rnd(0.043, 0.111);
+    root.bulb(
+      u,
+      rnd(0.043, 0.427),
+      westZ(u) + 1.94,
+      r * 1.27,
+      r,
+      0.087,
+      sample(['#786c58', '#775f53', '#6e6b57', '#615645']),
       'leaf',
-      0.22,
+      0.167,
     );
   }
-  const gate = new Plot(-17, westZ(-17) + 2.53, lane);
+  bank(-21.98, westZ(-21.98) - 2.93, lane, 11.53, 0.52, true);
+  const angle = pi / 2 - 0.132;
+  // Short returns flanking the lane, then a fieldstone embankment. The
+  // opposite bank of the lane stays open: a depression cut into the terrain.
+  for (const z of [-5.15, 0.65, -101]) {
+    for (const sign of z === -101 ? [1, -1] : [1]) {
+      const p = new Plot(mainX(z) - 2.547 * sign, z, angle);
+      const len = z === -101 ? 2.18 : 1.71;
+      p.level = regionalHeight(p.x, p.z);
+      p.box(0, 0.262, 0, len, 0.524, 0.264, '#d5d1be');
+      p.box(0, 0.536, 0, len + 0.032, 0.075, 0.291, '#ebe7de');
+      p.block(0, 0, len, 0.265, 0.57);
+    }
+  }
+  for (const [a, b] of [
+    [-24.5, -7.44],
+    [0.08, 35.3],
+  ]) {
+    const n = Math.ceil((b - a) / 1.34);
+    for (let j = 0; j < n; j++) {
+      const z = a + ((j + 0.5) / n) * (b - a),
+        x = mainX(z) - 3.18;
+      const yaw = pi / 2 - Math.atan((mainX(z - 0.56) - mainX(z + 0.56)) / 1.12);
+      const p = new Plot(x, z, yaw),
+        h = (z < 0 ? 0.917 : 0.55) + rnd(-0.018, 0.021),
+        w = ((b - a) * 1.015) / n;
+      p.level = regionalHeight(x, z);
+      p.box(0, h / 2, 0, w, h, 0.372, '#79694e');
+      wall(p, 0, 0, 0.194, w, h, true, [0.99, 0.931, 0.779]);
+      for (let k = 0; k < 9; k++)
+        p.bulb(
+          rnd(-0.57, 0.57),
+          rnd(0.085, h - 0.061),
+          0.17,
+          rnd(0.093, 0.173),
+          rnd(0.071, 0.121),
+          0.081,
+          sample(['#75695c', '#70634c', '#595446', '#837460']),
+          'leaf',
+          0.156,
+        );
+      p.block(0, 0, w, 0.401, h);
+    }
+  }
+  // Dressed earth beds, with short strips that follow changes of grade.
+  for (let i = 0; i < 102; i++) {
+    const x = -14.6 + 0.197 * i;
+    const sw = new Plot(x, westZ(x) - 2.369, lane);
+    sw.ground(0, 0, 0.202, 0.224, [0.459, 0.44, 0.387], 'gravel', 0.017, 2.3);
+    if (i % 3 === 0) sw.bulb(0, 0.038, rnd(-0.29, 0.27), 0.089, 0.057, 0.071, '#6e654c');
+  }
+  // Break in the north hedge. A soil path, distinct from the asphalt network.
+  const track = new Plot(-0.594, -26.62, -0.116);
+  for (let j = 0; j < 40; j++) {
+    const u = (j - 19.5) * 0.465;
+    track.face(
+      [u - 0.233, 0.019, -0.78],
+      [u + 0.233, 0.019, -0.78],
+      [u + 0.233, 0.019, 0.78],
+      [u - 0.233, 0.019, 0.78],
+      [1.36, 1.17, 0.974],
+      'gravel',
+      null,
+      [
+        [u / 3.5, 0],
+        [(u + 0.465) / 3.5, 0],
+        [(u + 0.465) / 3.5, 0.44],
+        [u / 3.5, 0.44],
+      ],
+    );
+  }
+  // Tapered open court. The rear wing is visible through a side passage.
+  for (let i = 0; i < 36; i++) {
+    const z = 26.004 + 0.38 * i;
+    const start = mainX(z) + Math.max(2.01, 2.184 + Math.abs(z - 33) * 0.418 + rnd(-0.24, 0.24));
+    const end = z < 32 ? 21.93 : 14.23;
+    const row = new Plot((end + start) / 2, z);
+    const W = (end - start) / 2;
+    row.face(
+      [-W, 0.016, -0.19],
+      [W, 0.016, -0.19],
+      [W, 0.016, 0.19],
+      [-W, 0.016, 0.19],
+      [1.47, 1.39, 1.27],
+      'gravel',
+      null,
+      [
+        [start / 2, z / 2],
+        [end / 2, z / 2],
+        [end / 2, (z + 0.38) / 2],
+        [start / 2, (z + 0.38) / 2],
+      ],
+    );
+  }
+  for (const [z, l] of [
+    [9.38, 10.26],
+    [21.28, 9.85],
+  ]) {
+    const q = new Plot(13.73, z, 0.165);
+    q.ground(0, 0, l, 10.1, [1.43, 1.27, 1.06], 'gravel', 0.014, 3.51);
+  }
+  const gate = new Plot(-13.69, westZ(-13.69) + 2.43, lane);
   for (const x of [-1.41, 1.41]) {
     gate.box(x, 1.06, 0, 0.38, 2.12, 0.38, '#965338');
     gate.box(x, 2.075, 0, 0.54, 0.139, 0.52, '#815034');
@@ -266,26 +352,12 @@ function fence() {
     p.box(x - 1.54, 0.556, 0, 0.175, 1.11, 0.257, '#977155');
     p.block(x, 0, 3.18, 0.18, 1.08);
   }
-  const sp = p.at(2.3, 0.2);
-  for (const x of [-1.23, 1.23]) sp.post(x, 0, 0.05, 3.12, '#52504c');
-  label(
-    'tk',
-    [
-      ['TK MUSLIMAT NU', 0.22, 0.13],
-      ['DIPONEGORO 30', 0.47, 0.207],
-      ['P A G E R A J I', 0.68, 0.136],
-      ['Cilongok   •   Banyumas', 0.852, 0.108, '#ffd479'],
-    ],
-    '#245e4f',
-    '#f9f2cd',
-    2.06,
-  );
-  sp.block(0, 0, 2.71, 0.15, 3.18);
-  sp.plane(0, 2.42, 0, 2.76, 1.34, '#fff8e8', 'tk');
 }
 // Reuse the same materials on the outer blocks, with fewer pieces per facade.
 export function outerHomes() {
-  for (const { x, z, w, d, yaw, id } of homes.slice(originalCount)) {
+  for (const b of homes.slice(originalCount)) {
+    if (contourHouse(b)) continue;
+    const { x, z, w, d, yaw, id } = b;
     const p = new Plot(x, z, yaw),
       base = rnd(0.16, 0.5),
       h = base + rnd(2.95, 3.62);
@@ -324,8 +396,8 @@ export function buildings() {
 }
 export function utilities() {
   const sequences = [
-    [-145, -111, -84, -51, -25, -7.27, 17, 38, 65, 94, 120, 143].map((z) => [mainX(z) - 2.87, z]),
-    [-117, -93, -63, -39, -15].map((x) => [x, westZ(x) + 2.37]),
+    [-145, -111, -84, -51, -27, 18, 42, 65, 94, 120, 143].map((z) => [mainX(z) - 2.87, z]),
+    [-117, -93, -63, -39].map((x) => [x, westZ(x) + 2.37]),
   ];
   for (const list of sequences)
     list.forEach(([x, z], i) => {

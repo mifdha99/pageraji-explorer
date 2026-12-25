@@ -197,8 +197,8 @@ function bike(x, z, yaw, paint, helmet = false) {
 }
 export function vehicles() {
   // A still parked bike on the planted edge. Centre of the road stays clear.
-  bike(-2.37, westZ(-2.37) + 1.067, -0.048, '#394857', true);
-  bike(mainX(-34) + 2.58, -34, pi * 0.48, '#853326');
+  bike(-8.12, westZ(-8.12) + 1.118, -0.173, '#394857', true);
+  bike(mainX(-46) + 2.37, -46, pi * 0.48, '#853326');
   bike(mainX(39) - 2.72, 39, -pi * 0.62, '#283333', true);
   bike(-34.6, westZ(-34.6) + 1.91, -0.58, '#873836');
 }

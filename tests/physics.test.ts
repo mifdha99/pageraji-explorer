@@ -6,7 +6,9 @@ import { AnimationMixer, Box3, Vector3 } from 'three';
 import { places } from '../src/radar';
 import { skies, advance, makeClimate, describe, clock } from '../src/climate';
 import { Explorer, rest } from '../src/controller';
-import { settings } from '../src/config';
+import { footprintDistance } from '../src/footprint';
+import { settings, comparisons } from '../src/config';
+import { regionalHeight, localOffset, cuts } from '../src/surface';
 import {
   colliders,
   blockedSamples,
@@ -145,8 +147,12 @@ test('penghalang putar, kamera memendek, karakter tidak menembus dinding tipis',
   assert(p.z < settings.spawn.z - 1);
   foundations();
   for (const b of homes) {
-    assert(obstacle(b.x, b.z));
-    for (const [x, z] of b.points) assert(obstacle(x, z, 0));
+    if (!b.outline || footprintDistance(b.points, b.x, b.z) <= 0)
+      assert(obstacle(b.x, b.z), 'tengah ' + b.id);
+    for (const [i, [x, z]] of b.points.entries()) {
+      if (b.id === 14 && i === 0) assert(!obstacle(x, z, 0), 'akses samping rumah merah');
+      else assert(obstacle(x, z, 0), b.osm + ' ' + i);
+    }
   }
 });
 test('lintasan utama menuju pertigaan utara dan batas selatan', () => {
@@ -304,7 +310,9 @@ test('relief kontinu, tidak datar, tinggi jalan di atas tanah dan slope stabil',
       lo = Math.min(lo, y);
       hi = Math.max(hi, y);
       // Continuity at grid edges and inside the two triangles.
-      assert(Math.abs(y - height(x + 0.001, z - 0.001)) < 0.00018);
+      assert(Math.abs(regionalHeight(x, z) - regionalHeight(x + 0.001, z - 0.001)) < 0.00018);
+      const graded = x >= -24 && x <= 12 && z >= -32 && z <= 16;
+      assert(Math.abs(y - height(x + 0.001, z - 0.001)) < (graded ? 0.003 : 0.00018));
     }
   assert(lo < -26 && hi > 21 && hi - lo < 49);
   for (const { x, z, dx, dz, len, idx } of segments) {
@@ -346,4 +354,73 @@ test('kamera mata sejajar arah jalan, kendali saat menanjak, reset dan pergantia
   assert(p.relocate(places[2]));
   assert(p.firstPerson);
   assert.equal(p.recoveries, 0);
+});
+
+test('penampang gang, cekungan, halaman tinggi dan pijakan melintasi lereng', () => {
+  assert(cuts.length > 0 && cuts.length < 108);
+  for (const x of [-8, -5, -1, 1, 3]) {
+    assert(localOffset(x, westZ(x) - 2.37) < -0.255);
+    assert(localOffset(x, westZ(x) - 5.44) > 0.88);
+    for (let z = -1.3; z < 1.31; z += 0.05) approx(localOffset(x, westZ(x) + z), 0);
+  }
+  for (let z = -38; z < 17; z += 0.125) {
+    approx(localOffset(mainX(z), z), 0);
+    approx(localOffset(mainX(z) - 1.775, z), 0);
+  }
+  const p = free();
+  p.x = 1;
+  p.z = westZ(1);
+  p.y = groundY(p.x, p.z);
+  p.view = p.yaw = 0;
+  let low = 1,
+    high = -1;
+  for (let i = 0; i < 48; i++) {
+    p.step(1 / 30, { ...rest(), forward: 1, run: true });
+    approx(p.y, groundY(p.x, p.z), 0.006);
+    low = Math.min(low, localOffset(p.x, p.z));
+    high = Math.max(high, localOffset(p.x, p.z));
+  }
+  assert(low < -0.24 && high > 0.9 && p.recoveries === 0);
+});
+test('arah teras rumah sudut, lebar jalan dan empat arah pembanding', () => {
+  foundations();
+  assert(Math.abs(homes[28].yaw - Math.PI / 2) < 0.18);
+  approx(roads[0].width, 3.55);
+  approx(roads[1].width, 2.48);
+  assert.equal(comparisons.length, 4);
+  for (const {
+    junction: { x, z },
+    pano,
+    embed,
+    heading,
+  } of comparisons) {
+    assert(!obstacle(x, z, 0.55));
+    assert(roadDistance(x, z) < -0.98);
+    assert(embed.includes(pano) && embed.includes('!3f' + heading + '!'));
+  }
+  assert(!obstacle(16.8, 31.07, 0.15));
+  assert(obstacle(16.8, 34.1, 0.15));
+});
+
+test('tapak tak beraturan, sudut dalam dan garis dinding mengikuti poligon', () => {
+  foundations();
+  const irregular = homes.filter((b) => b.outline);
+  assert.equal(irregular.length, 65);
+  assert.equal(irregular.filter((b) => b.points.length > 4).length, 41);
+  for (const b of irregular) {
+    b.points.forEach(([x, z], i) => {
+      const [u, v] = b.points[(i + 1) % b.points.length];
+      for (const f of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+        const X = x * (1 - f) + u * f,
+          Z = z * (1 - f) + v * f;
+        approx(footprintDistance(b.points, X, Z), 0);
+        assert(obstacle(X, Z, 0));
+      }
+    });
+  }
+  for (const id of [30, 210, 251, 357]) {
+    const b = homes[id];
+    assert(footprintDistance(b.points, b.x, b.z) > 0.4);
+    assert(!obstacle(b.x, b.z), 'cekungan tapak ' + b.osm);
+  }
 });

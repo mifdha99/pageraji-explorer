@@ -8,49 +8,9 @@ import { atmosphere } from './atmosphere.js';
 import { buildings, utilities, outerHomes } from './buildings.js';
 import { gardens, outerGardens, plantEdges, ricePlots } from './garden.js';
 import { ground, lights, sky } from './terrain.js';
-import { meshes, seedForLayer, flush, textureErrors, textureLoads, sin } from './kit.js';
-import { colliders, foundations, groundY, height, blockedSamples, solid, westZ } from './geo';
+import { meshes, seedForLayer, flush, textureErrors, textureLoads } from './kit.js';
+import { colliders, foundations, groundY, blockedSamples } from './geo';
 import { mapFailure, mapProblem } from './mapPolicy';
-function flag(scene: T.Scene, x: number, z: number, w: number, h: number) {
-  solid(x, z, 0.12, 0.12, 0, h);
-  const mast = new T.Mesh(
-    new T.CylinderGeometry(0.025, 0.042, h, 7),
-    new T.MeshLambertMaterial({ color: '#f0ede5' }),
-  );
-  mast.position.set(x, height(x, z) + h / 2, z);
-  scene.add(mast);
-
-  const mesh = new T.Group();
-  for (let i = 0; i < 2; i++) {
-    const g = new T.PlaneGeometry(w, w * 0.317, 18, 2);
-    const m = new T.Mesh(
-      g,
-      new T.MeshLambertMaterial({ color: i ? '#fffaf3' : '#ec2932', side: T.DoubleSide }),
-    );
-    m.position.y = -i * w * 0.317;
-    mesh.add(m);
-  }
-  mesh.position.set(x, height(x, z) + h - w * 0.18, z);
-  mesh.rotation.y = 0.36;
-  scene.add(mesh);
-  return (t: number) =>
-    mesh.children.forEach((m) => {
-      const g = (m as T.Mesh).geometry,
-        a = g.attributes.position;
-      for (let k = 0; k < a.count; k++) {
-        const u = (k % 19) / 18;
-        a.setXYZ(
-          k,
-          u * w,
-          -(Math.floor(k / 19) - 1) * w * 0.1585 - u * 0.164 + 0.04 * u * sin(u * 6 - t * 3),
-          0.157 * sin(u * 8.5 - t * 3.64) * Math.sqrt(u),
-        );
-      }
-      a.needsUpdate = true;
-      g.computeVertexNormals();
-    });
-}
-
 export async function createWorld(
   canvas: HTMLCanvasElement,
   player: Explorer,
@@ -98,14 +58,16 @@ export async function createWorld(
   utilities();
   vehicles();
   flush(scene);
-  const flags = [flag(scene, -39, westZ(-39) - 4.3, 1.24, 6.7)];
+  seedForLayer(84679);
   await next('Menata pohon pisang, kelapa dan semak…');
   gardens();
   flush(scene);
   await next('Menyiapkan jalan dan rumah hingga 500 m…');
+  seedForLayer(81481);
   outerHomes();
   flush(scene);
   await next('Menyiapkan kebun dan lampu jalan…');
+  seedForLayer(42361);
   outerGardens();
   flush(scene);
   await next('Merapikan bahu jalan dan rumput…');
@@ -130,8 +92,8 @@ export async function createWorld(
     const portrait = camera.aspect <= 1;
     const fov = study
       ? portrait
-        ? 73
-        : 65
+        ? 77
+        : Math.min(76, (360 / Math.PI) * Math.atan(1.072 / camera.aspect))
       : player.firstPerson
         ? (portrait ? 81 : 69) + (player.zoom - settings.camera.distance) * 5
         : portrait
@@ -142,7 +104,7 @@ export async function createWorld(
       camera.updateProjectionMatrix();
     }
   }
-  const viewpoint = settings.reference.junction;
+  let viewpoint = settings.reference.junction;
   let azimuth = settings.reference.heading,
     elevation = settings.reference.tilt;
   function panStudy(dx: number, dy: number) {
@@ -150,11 +112,10 @@ export async function createWorld(
     azimuth -= dx * 0.13;
     elevation = Math.max(-62, Math.min(64, elevation + dy * 0.117));
   }
-  function studyView(on: boolean) {
-    if (!on) {
-      azimuth = settings.reference.heading;
-      elevation = settings.reference.tilt;
-    }
+  function studyView(on: boolean, ref = settings.reference) {
+    viewpoint = ref.junction;
+    azimuth = ref.heading;
+    elevation = ref.tilt;
     study = on;
     lastX = Infinity;
     resize();
@@ -246,7 +207,7 @@ export async function createWorld(
     actor.root.visible = !study;
     if (study) {
       const yaw = (azimuth * Math.PI) / 180;
-      camera.position.set(focus.x, groundY(focus.x, focus.z) + 2.18, focus.z);
+      camera.position.set(focus.x, groundY(focus.x, focus.z) + 2.26, focus.z);
       camera.lookAt(
         focus.x + Math.sin(yaw),
         camera.position.y + Math.tan((elevation * Math.PI) / 180),
@@ -286,7 +247,7 @@ export async function createWorld(
     camera.updateMatrixWorld();
     const conditions = weather(focus, camera, t, quality, study);
     actor.shadows(conditions.dir, conditions.shadow);
-    for (const move of flags) move(t * (0.43 + conditions.wind * 2.54));
+
     clouds.position.copy(camera.position);
     mirror.update(camera, conditions, t, quality, scale);
     renderer.render(scene, camera);

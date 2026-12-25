@@ -1,7 +1,10 @@
+import { needsOutline, footprintDistance } from './footprint';
 import area from './area.json';
 import outer from './outer.json';
 import { height } from './surface';
 export { height } from './surface';
+import { mainX, westZ } from './section';
+export { mainX, westZ } from './section';
 import { settings } from './config';
 
 export const { center, radius } = settings;
@@ -74,20 +77,6 @@ export function blockedSamples(step = 0.25) {
     }
   return { count, blocked };
 }
-export const mainX = (z: number) => {
-  const i =
-    z >= street.at(-1)![1]
-      ? street.length - 1
-      : Math.max(
-          1,
-          street.findIndex((p) => p[1] > z),
-        );
-  const a = street[i - 1],
-    b = street[i];
-  return lerp(a[0], b[0], (z - a[1]) / (b[1] - a[1]));
-};
-export const westZ = (x: number) =>
-  lerp(west[0][1], west[1][1], (x - west[0][0]) / (west[1][0] - west[0][0]));
 export function roadDistance(x: number, z: number) {
   return nearestRoad(x, z).gap;
 }
@@ -116,7 +105,7 @@ export const homes = [...area.houses, ...outer.houses].map((points, id) => {
     id >= originalCount
       ? Math.atan2(u - mx, v - mz)
       : id === 28
-        ? 0
+        ? Math.PI / 2
         : onWest
           ? mz < westZ(mx)
             ? 0
@@ -145,7 +134,8 @@ export const homes = [...area.houses, ...outer.houses].map((points, id) => {
       osm: area.wayIds[id] ?? outer.wayIds[id - originalCount],
     };
   });
-  return rects.sort((a, b) => a.w * a.d - b.w * b.d)[0];
+  const rect = rects.sort((a, b) => a.w * a.d - b.w * b.d)[0];
+  return { ...rect, outline: needsOutline(rect.points, rect.w, rect.d) };
 });
 export const corner = homes[28],
   schools = [8, 11, 12];
@@ -157,14 +147,25 @@ export const colliders: {
   c: number;
   s: number;
   top: number;
+  outline?: number[][];
   r: number;
 }[] = [];
 const cells = new Map<number, typeof colliders>();
 const cell = (a: number) => Math.floor(a / 20);
 const cellKey = (x: number, z: number) => x * 4096 + z;
-export function solid(x: number, z: number, w: number, d: number, yaw = 0, top = 4) {
+export function solid(x: number, z: number, w: number, d: number, yaw = 0, top = 4, outline?: number[][]) {
   if (!colliders.length) cells.clear();
-  const obj = { x, z, w: w / 2, d: d / 2, c: Math.cos(yaw), s: Math.sin(yaw), top, r: dist(w, d) / 2 };
+  const obj = {
+    x,
+    z,
+    w: w / 2,
+    d: d / 2,
+    c: Math.cos(yaw),
+    s: Math.sin(yaw),
+    top,
+    outline,
+    r: dist(w, d) / 2,
+  };
   colliders.push(obj);
   // Include the maximum normal walker / camera margin in each cell.
   const reach = obj.r + 4;
@@ -183,7 +184,8 @@ export function obstacle(x: number, z: number, pad = settings.motion.bodyRadius,
     const dx = x - o.x,
       dz = z - o.z;
     if (Math.abs(dx) > o.r + pad * 1.42 || Math.abs(dz) > o.r + pad * 1.42 || o.top < h) continue;
-    if (Math.abs(dx * o.c - dz * o.s) < o.w + pad && Math.abs(dx * o.s + dz * o.c) < o.d + pad) return true;
+    if (Math.abs(dx * o.c - dz * o.s) >= o.w + pad || Math.abs(dx * o.s + dz * o.c) >= o.d + pad) continue;
+    if (!o.outline || footprintDistance(o.outline, x, z) <= pad + 0.067) return true;
   }
   return false;
 }
@@ -221,12 +223,16 @@ export function foundations() {
   leaves.length = 0;
   colliders.length = 0;
   for (const b of homes) {
-    // Reserve the plinth, porch, and roof as solid. Conservative at concave corners.
-    solid(b.x, b.z, b.w + 0.4, b.d + 0.44, b.yaw, 7.9);
-    if (b === corner) {
-      const u = b.d / 2 + 0.66;
-      solid(b.x + Math.sin(b.yaw) * u, b.z + Math.cos(b.yaw) * u, 9.8, 1.35, b.yaw, 3.25);
-    }
+    // Keep the north recess of the red house usable on foot.
+    if (b.id === 14) {
+      const zz = -0.89,
+        depth = b.d / 2 - zz,
+        v = (b.d / 2 + zz) / 2;
+      const c = Math.cos(b.yaw),
+        s = Math.sin(b.yaw);
+      solid(b.x + 0.86 * c + v * s, b.z - 0.86 * s + v * c, b.w - 1.72 + 0.4, depth + 0.59, b.yaw, 5.46);
+      solid(b.x - (depth * s) / 2, b.z - (depth * c) / 2, b.w + 0.4, b.d - depth + 0.44, b.yaw, 5.04);
+    } else solid(b.x, b.z, b.w + 0.4, b.d + 0.44, b.yaw, 7.9, b.outline ? b.points : undefined);
   }
 }
 export function legal(x: number, z: number, dx: number, dz: number): [number, number] {

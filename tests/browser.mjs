@@ -63,11 +63,31 @@ try {
   let embeds = 0;
   await page.route('https://www.google.com/maps/embed**', (r) => {
     embeds++;
-    assert.match(r.request().url(), /5nDp1aewhBZoSSCHmh_nHQ/);
+    assert.match(r.request().url(), /5nDp1aewhBZoSSCHmh_nHQ|wL8hdFqRnHeiSLZ6k9eO6A/);
     return r.fulfill({ contentType: 'text/html', body: '<p>Map frame stub</p>' });
   });
   const start = Date.now();
-  await page.goto(url);
+  await page.goto(mode === 'tautan' ? url + '?lihat=merah' : url);
+  if (mode === 'tautan') {
+    await page.waitForSelector('body[data-screen=study]');
+    assert.equal(await read('directions').then((s) => s.includes('Rumah merah')), true);
+    assert.equal(await page.locator('#directions button[aria-pressed=true]').innerText(), 'Rumah merah');
+    assert.equal(embeds, 0);
+    await click('exploreHere');
+    await page.waitForSelector('body[data-screen=game]');
+    await page.waitForTimeout(610);
+    assert.equal(await dist(), 31);
+    await shot('tautan-depan');
+    await page.keyboard.down('w');
+    await page.waitForTimeout(2400);
+    await page.keyboard.up('w');
+    assert((await dist()) > 31.45);
+    await shot('tautan-maju');
+    await click('reset');
+    await page.waitForTimeout(480);
+    assert.equal(await dist(), 5.3);
+    await page.goto(url);
+  }
   await page.waitForSelector('#play:enabled');
   console.log(
     mode,
@@ -92,11 +112,27 @@ try {
   assert.equal(await read('play'), 'Mulai Jelajah');
   await shot(mode + '-awal');
   assert.equal(embeds, 0);
-  if (['study', 'touch', 'desktop', 'webgl'].includes(mode)) {
+  if (['bentuk', 'study', 'touch', 'desktop', 'webgl'].includes(mode)) {
     await click('streetView');
     await page.waitForSelector('body[data-screen=study]');
     await page.waitForTimeout(950);
     await shot(mode + '-simpang');
+    if (mode === 'bentuk' || mode === 'touch') {
+      const dirs = page.locator('#directions button');
+      assert.equal(await dirs.count(), 4);
+      for (const [idx, title] of [
+        [1, 'sudut'],
+        [2, 'utara'],
+        [3, 'merah'],
+      ]) {
+        await dirs.nth(idx).click();
+        await page.waitForTimeout(750);
+        assert.equal(await dirs.nth(idx).getAttribute('aria-pressed'), 'true');
+        await shot(mode + '-' + title);
+      }
+      assert.match(await page.getAttribute('#googleLink', 'href'), /wL8hdFqRnHeiSLZ6k9eO6A/);
+      assert.equal(embeds, 0);
+    }
     if (mode === 'study') {
       await page.mouse.move(1010, 350);
       await page.mouse.down();
@@ -109,8 +145,14 @@ try {
     await page.waitForSelector('#reference iframe');
     await page.waitForFunction(() => document.querySelector('#reference iframe')?.contentWindow !== null);
     assert.equal(await page.getAttribute('#original', 'aria-pressed'), 'true');
+    if (mode === 'bentuk' || mode === 'touch') {
+      assert.match(await page.getAttribute('#reference iframe', 'src'), /wL8hdFqRnHeiSLZ6k9eO6A/);
+      await page.locator('#directions button').first().click();
+      await page.waitForSelector('#reference iframe[src*="5nDp1"]');
+      assert.equal(await page.locator('#reference iframe').count(), 1);
+    }
     await click('local');
-    assert.equal(embeds, 1);
+    assert.equal(embeds, mode === 'bentuk' || mode === 'touch' ? 2 : 1);
     await click('leaveStudy');
     assert.equal(await page.locator('iframe').count(), 0);
   }
@@ -192,7 +234,7 @@ try {
     await click('locate');
     await shot(mode + '-peta');
     const list = page.locator('#places button');
-    assert.equal(await list.count(), 6);
+    assert.equal(await list.count(), 8);
     await list.nth(1).click();
     await page.waitForSelector('#notice', { state: 'hidden' });
     await page.waitForTimeout(650);

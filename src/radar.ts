@@ -1,4 +1,4 @@
-import { settings } from './config';
+import { settings, comparisons } from './config';
 import { radius, homes, roads, mainX } from './geo';
 import type { Explorer } from './controller';
 export const places = [
@@ -8,6 +8,11 @@ export const places = [
   { label: 'Jalur selatan', x: mainX(485), z: 485, yaw: Math.PI - 0.149 },
   { label: 'Jalur barat', x: -192.391, z: -20.327, yaw: Math.PI + 0.2 },
   { label: 'Barat laut', x: -316.401, z: -305.214, yaw: -1.46 },
+  ...[comparisons[1], comparisons[3]].map(({ label, junction, heading }) => ({
+    label,
+    ...junction,
+    yaw: (heading * Math.PI) / 180,
+  })),
 ];
 export function radar(canvas: HTMLCanvasElement, large = false) {
   const c = canvas.getContext('2d')!,

@@ -1,7 +1,7 @@
 import { Explorer } from './controller';
 import { get, inputs } from './input';
 import { currentRoad, fromMeters, radius } from './geo';
-import { settings, type Quality } from './config';
+import { settings, comparisons, type Quality } from './config';
 import { radar, places } from './radar';
 import { advance } from './climate';
 import { atmospherePanel } from './panel';
@@ -148,15 +148,33 @@ function menu() {
   panel.scrollTop = 0;
 }
 // The external frame is created only on request. Its pixels never enter the renderer.
-const ref = settings.reference;
-get<HTMLAnchorElement>('googleLink').href =
-  'https://www.google.com/maps/@' +
-  ref.camera.join(',') +
-  ',231a,75y,' +
-  ref.heading +
-  'h,84.53t/data=!3m8!1e1!3m6!1s' +
-  ref.pano +
-  '!2e0!5s20150601T000000!7i13312!8i6656';
+const directions = get('directions');
+let ref = comparisons[0];
+function chooseDirection(i: number) {
+  ref = comparisons[i];
+  get('reference').replaceChildren();
+  Array.from(directions.children).forEach((button, k) =>
+    button.setAttribute('aria-pressed', String(i === k)),
+  );
+  get<HTMLAnchorElement>('googleLink').href =
+    'https://www.google.com/maps/@' +
+    ref.camera.join(',') +
+    ',231a,75y,' +
+    ref.heading +
+    'h,' +
+    (90 + ref.tilt) +
+    't/data=!3m8!1e1!3m6!1s' +
+    ref.pano +
+    '!2e0!5s20150601T000000!7i13312!8i6656';
+  if (study) showStudy(photo);
+}
+comparisons.forEach(({ label }, i) => {
+  const button = document.createElement('button');
+  button.textContent = label;
+  button.onclick = () => chooseDirection(i);
+  directions.appendChild(button);
+});
+chooseDirection(0);
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('.compare')];
 function showStudy(original: boolean) {
   photo = original;
@@ -174,7 +192,7 @@ function showStudy(original: boolean) {
     embed.src = ref.embed;
     frame.appendChild(embed);
   }
-  if (!original) world?.studyView(true);
+  if (!original) world?.studyView(true, ref);
 }
 // Separate camera controls keep the walker where they left off.
 let drag: { id: number; x: number; y: number } | undefined;
@@ -218,6 +236,16 @@ for (const b of buttons)
     get('local').focus();
   };
 get('leaveStudy').onclick = leaveStudy;
+get('exploreHere').onclick = () => {
+  if (!study || photo || !ready) return;
+  if (!player.relocate({ ...ref.junction, yaw: (ref.heading * Math.PI) / 180 })) {
+    notice('Posisi belum aman. Kembali ke simpang awal.', 2500);
+    player.reset();
+  }
+  game = true;
+  leaveStudy();
+  input.clear();
+};
 get('original').onclick = () => {
   if (navigator.onLine) showStudy(true);
   else notice('Street View memerlukan koneksi internet.');
@@ -409,6 +437,12 @@ async function start() {
     play.disabled = false;
     get<HTMLButtonElement>('skyButton').disabled = false;
     for (const btn of buttons) btn.disabled = world.credits !== undefined;
+    const slug = new URLSearchParams(location.search).get('lihat');
+    const target = comparisons.findIndex((v) => v.slug === slug);
+    if (target >= 0 && world.credits === undefined) {
+      chooseDirection(target);
+      get('streetView').click();
+    }
     prev = benchStart = performance.now();
     frameId = requestAnimationFrame(loop);
   } catch (e) {

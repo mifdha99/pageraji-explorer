@@ -155,7 +155,7 @@ export class Explorer {
       this.vy -= motion.gravity * h;
       this.y += this.vy * h;
       // Feet adhere to mild slopes and changes in road thickness up to 5 cm.
-      if (this.y <= floor + 0.05) {
+      if (this.y <= floor + 0.05 || (this.vy >= -motion.gravity * h - 1e-5 && this.y <= floor + 0.125)) {
         this.y = floor;
         this.vy = 0;
         this.last = [x, z];
