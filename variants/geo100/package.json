@@ -1,0 +1,26 @@
+{
+  "name": "pageraji-explorer",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "avatar": "node tools/make-avatar.mjs",
+    "browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "3d-tiles-renderer": "^0.4.19",
+    "three": "^0.176.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.176.0",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.8.3",
+    "vite": "^6.4.3"
+  }
+}
