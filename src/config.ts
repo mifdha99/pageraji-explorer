@@ -17,7 +17,7 @@ export const settings = {
       'https://www.google.com/maps/embed?pb=!4v1798145077432!6m8!1m7!1s5nDp1aewhBZoSSCHmh_nHQ!2m2!1d-7.400920849163215!2d109.1587538495102!3f262.37!4f-5.469999999999999!5f0.7820865974627469',
   },
   motion: { walk: 1.58, run: 4.5, acceleration: 13, bodyRadius: 0.33, gravity: 9.81 },
-  camera: { distance: 4.35, min: 2.1, max: 7.5, pitch: 0.105, height: 1.46 },
+  camera: { distance: 4.05, min: 2.1, max: 7.5, pitch: 0.105, height: 1.34, eye: 1.635 },
   roads: { main: 4.25, west: 2.78 },
   quality: {
     Rendah: { ratio: 0.88, pixels: 680000, detail: 33, shadow: 768 },

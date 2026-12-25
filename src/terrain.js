@@ -1,4 +1,7 @@
 import * as T from 'three';
+import { mats, meshes } from './kit.js';
+import { extent, pitchM, slopeAt } from './surface';
+import relief from './relief.json';
 import { height, roadDistance, obstacle, dist, roads, radius } from './geo';
 import { imageMap, Plot, root, lamplight, rnd, sin, cos, tau, sample, shade, material } from './kit.js';
 
@@ -18,35 +21,30 @@ export function sky(scene) {
   scene.add(mesh);
   scene.background = new T.Color(0xa6ddfa);
   scene.fog = new T.Fog(0xc8d3cd, 31, 103);
-  // Several distant layers of the central Java skyline.
+  // Three apparent skyline bands relative to the centre. No additional buildings
+  // or terrain data are inferred beyond the local walking surface.
   material('far', { fog: false }, true);
-  for (let layer = 0; layer < 3; layer++) {
-    const steps = 168,
-      r = 300 - layer * 46,
-      points = [];
-    for (let i = 0; i <= steps; i++) {
-      const a = (tau * i) / steps;
-      const peak = Math.pow(Math.max(0, cos(a - 0.38)), 16);
-      const elev =
-        0.028 +
-        (2 - layer) * 0.024 +
-        (0.156 - 0.044 * layer) * peak +
-        0.011 * sin(14 * a + layer) +
-        rnd(-0.012, 0.012);
-      const x = sin(a) * r,
-        z = -cos(a) * r;
-      points.push([
-        [x, -70, z],
-        [x, r * elev - height(x, z), z],
-      ]);
-      if (i) {
-        const b = points[i - 1],
-          d = points[i],
-          c = ['#aec9d6', '#95b6c3', '#85aba8'][layer];
-        root.face(b[0], d[0], d[1], b[1], ['#d6e7e1', '#d6e7e1', c, c], 'far');
+  relief.ridges.forEach((line, layer) => {
+    const r = 326 - layer * 53;
+    let previous;
+    for (let i = 0; i <= line.length; i++) {
+      const a = (tau * i) / line.length,
+        x = sin(a) * r,
+        z = -cos(a) * r,
+        y = (line[i % line.length] * r) / 10000 - height(x, z);
+      const pair = [
+        [x, -95 - height(x, z), z],
+        [x, y, z],
+      ];
+      if (previous) {
+        const base = ['#a7bac8', '#849eac', '#678b86'][layer];
+        const slope = line[(i + 1) % line.length] - line[(i + line.length - 1) % line.length];
+        const top = shade(base, 1 + Math.max(-0.11, Math.min(0.11, slope * 0.0016)));
+        root.face(previous[0], pair[0], pair[1], previous[1], ['#f2f0dc', '#f2f0dc', top, top], 'far');
       }
+      previous = pair;
     }
-  }
+  });
   return mesh;
 }
 // Continuous UVs follow distance along the centerline. Shared join vertices
@@ -194,27 +192,52 @@ function strip({ path, width }, id) {
     total += n.len;
   }
 }
-export function ground() {
-  material('cracks');
-  material('meadowSoil');
-  for (let x = -672; x < 672; x += 16)
-    for (let z = -672; z < 672; z += 16) {
-      if (dist(x, z) > 682) continue;
-      const val = (x, z) => [
-        1.22 + 0.28 * sin(x * 0.27 + z * 0.21),
-        1.54 + 0.31 * sin(0.21 * x) * cos(0.06 * z),
-        0.82,
-      ];
-      root.face(
-        [x, 0, z + 16],
-        [x + 16, 0, z + 16],
-        [x + 16, 0, z],
-        [x, 0, z],
-        [val(x, z + 16), val(x + 16, z + 16), val(x + 16, z), val(x, z)],
-        'grass',
-        [2.6, 2.6],
-      );
+function soil(scene) {
+  const size = 56,
+    n = size / pitchM;
+  for (let x = -extent; x < extent; x += size)
+    for (let z = -extent; z < extent; z += size) {
+      if (dist(x + size / 2, z + size / 2) > 697) continue;
+      const v = [],
+        cols = [],
+        uv = [],
+        index = [],
+        normals = [];
+      for (let j = 0; j <= n; j++)
+        for (let i = 0; i <= n; i++) {
+          const X = x + i * pitchM,
+            Z = z + j * pitchM;
+          const grad = slopeAt(X, Z),
+            scale = 1 / Math.hypot(grad.x, 1, grad.z);
+          const shade = 0.86 + 0.14 * cos(0.123 * X + 0.059 * Z) + 0.06 * sin(0.33 * Z) * sin(0.22 * X);
+          v.push(X, height(X, Z), Z);
+          cols.push(1.18 * shade, 1.33 * shade, 0.97 * shade);
+          uv.push(X / 6.08, -Z / 6.08);
+          normals.push(-grad.x * scale, scale, -grad.z * scale);
+          const k = i + j * (n + 1);
+          if (i < n && j < n) index.push(k, k + n + 1, k + 1, k + n + 1, k + n + 2, k + 1);
+        }
+      const g = new T.BufferGeometry();
+      for (const [key, array, stride] of [
+        ['position', v, 3],
+        ['normal', normals, 3],
+        ['color', cols, 3],
+        ['uv', uv, 2],
+      ])
+        g.setAttribute(key, new T.Float32BufferAttribute(array, stride));
+      g.setIndex(index);
+      g.computeBoundingSphere();
+      const tile = new T.Mesh(g, mats.grass);
+      tile.receiveShadow = true;
+      tile.matrixAutoUpdate = false;
+      tile.name = 'grass';
+      scene.add(tile);
+      meshes.push([tile, 'grass']);
     }
+}
+export function ground(scene) {
+  material('cracks');
+  soil(scene);
   roads.forEach(strip);
   const ticks = Math.ceil((radius * tau) / 2.32);
   for (let i = 0; i < ticks; i++) {
@@ -229,23 +252,6 @@ export function ground() {
       0.068,
     );
   }
-  // Estimated crop plots occupy only patches clear of roads and nearby facades.
-  for (let i = -42; i < 42; i++)
-    for (let j = -29; j < 30; j++) {
-      const x = 55 + i * 12,
-        z = -120 + j * 18;
-      if (
-        dist(x, z) > 552 ||
-        (x < 49 && dist(x, z) < 134) ||
-        (sin(x * 0.031) + cos(z * 0.025) < -0.28 && dist(x, z) > 140)
-      )
-        continue;
-      if (roadDistance(x, z) < 12 || obstacle(x, z, 8)) continue;
-      const p = new Plot(x, z, -0.016);
-      p.ground(0, 0, 11.7, 17.6, sample(['#82a045', '#8fa545', '#acaf49', '#779538']), 'solid', 0.014);
-      p.ground(5.75, 0, 0.34, 18, '#856f44', 'solid', 0.021);
-      for (let k = 0; k < 9; k++) p.ground(-5 + k * 1.23, 0, 0.11, 17.5, '#738f36', 'meadowSoil', 0.023);
-    }
 }
 export function lights(scene, renderer, small) {
   const hemisphere = new T.HemisphereLight(0xe7eeff, 0xf1dac0, 1.26);

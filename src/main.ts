@@ -224,6 +224,19 @@ get('original').onclick = () => {
 };
 get('local').onclick = () => showStudy(false);
 const input = inputs(player, active, reset, menu);
+const pov = get<HTMLButtonElement>('pov');
+function switchView() {
+  if (!active()) return;
+  player.switchView();
+  pov.setAttribute('aria-pressed', String(player.firstPerson));
+  pov.querySelector('span')!.textContent = player.firstPerson ? 'Orang ketiga' : 'Orang pertama';
+  notice(player.firstPerson ? 'Kamera orang pertama' : 'Kamera orang ketiga', 1200);
+}
+pov.onclick = switchView;
+addEventListener('keydown', (event) => {
+  if (event.code === 'KeyV' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)
+    switchView();
+});
 panel.onclose = () => {
   prev = performance.now();
   get<HTMLDetailsElement>('info').open = false;
@@ -348,7 +361,7 @@ function loop(now: number) {
       advance(Math.min(1, Math.max(0, rawDt)), Date.now());
       syncAtmosphere();
     }
-    if (active()) soundStep(player.step(dt, input.read(dt)));
+    if (active()) soundStep(player.step(dt, input.read(dt)), player);
     elapsed += dt;
     if (!world.draw(dt, elapsed)) {
       ready = false;

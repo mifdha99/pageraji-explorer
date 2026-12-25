@@ -1,4 +1,8 @@
 // Audio starts only after explicitly tapping the loudspeaker.
+import { roadDistance } from './geo';
+let wetness = 0,
+  night = false,
+  lastInsect = 0;
 let rainGain,
   windGain,
   quiet = false;
@@ -50,21 +54,58 @@ export function hush(pause) {
     else ac.resume();
   }
 }
-export function soundStep(travel) {
+// Return short-lived sources to the audio graph only for their envelope.
+function impact(t, type, hz, level, duration) {
+  const vol = ac.createGain();
+  vol.gain.setValueAtTime(0.0001, t);
+  vol.gain.exponentialRampToValueAtTime(level, t + 0.01);
+  vol.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  const src = hiss(type, hz, vol);
+  src.stop(t + duration + 0.01);
+  src.onended = () => {
+    src.disconnect();
+    vol.disconnect();
+  };
+}
+export function soundStep(travel, player) {
   if (!active || !ac) return;
   const t = ac.currentTime;
   steps += travel;
-  if (steps > 0.8) {
-    steps = 0;
-    const vol = ac.createGain();
-    vol.gain.setValueAtTime(0.001, t);
-    vol.gain.exponentialRampToValueAtTime(0.46, t + 0.012);
-    vol.gain.exponentialRampToValueAtTime(0.001, t + 0.159);
-    const source = hiss('lowpass', 350 + 180 * Math.random(), vol);
-    source.stop(t + 0.16);
-    source.onended = () => {
-      source.disconnect();
-      vol.disconnect();
+  const run = player.speed > 2.2;
+  const stride = run ? 1.28 : 0.7;
+  if (steps >= stride) {
+    steps %= stride;
+    const gap = roadDistance(player.x, player.z);
+    const grass = gap > 0.69,
+      gravel = gap > 0.03 && !grass;
+    const scale = run ? 1.12 : 1;
+    const roll = 0.87 + 0.25 * Math.random();
+    impact(t, 'lowpass', (grass ? 252 : 394) * roll, scale * (grass ? 0.265 : 0.41), 0.151);
+    if (grass || gravel)
+      impact(t + 0.018, 'bandpass', (grass ? 2230 : 1580) * roll, scale * (grass ? 0.096 : 0.17), 0.185);
+    else impact(t + 0.032, 'highpass', 2250 * roll, 0.039 * scale, 0.073);
+    if (wetness > 0.22 && !grass) impact(t + 0.019, 'bandpass', 3210 * roll, 0.188 * wetness * scale, 0.218);
+  }
+  if (night && t > lastInsect) {
+    lastInsect = t + 1.1 + Math.random() * 3.2;
+    const tone = ac.createOscillator(),
+      v = ac.createGain(),
+      frequency = 3230 + Math.random() * 440;
+    tone.frequency.value = frequency;
+    v.gain.value = 0.00001;
+    for (let k = 0; k < 5; k++) {
+      const start = t + k * 0.066;
+      v.gain.setValueAtTime(0.00001, start);
+      v.gain.exponentialRampToValueAtTime(0.012, start + 0.013);
+      v.gain.exponentialRampToValueAtTime(0.00001, start + 0.05);
+    }
+    tone.connect(v);
+    v.connect(gain);
+    tone.start(t);
+    tone.stop(t + 0.36);
+    tone.onended = () => {
+      tone.disconnect();
+      v.disconnect();
     };
   }
   if (!quiet && t > lastBird) {
@@ -84,12 +125,18 @@ export function soundStep(travel) {
       v.connect(gain);
       tone.start(ts);
       tone.stop(ts + 0.14);
+      tone.onended = () => {
+        tone.disconnect();
+        v.disconnect();
+      };
     }
   }
 }
 export function weatherAudio(c, thunder = false) {
   if (!active || !ac) return;
   const t = ac.currentTime;
+  wetness = c.water;
+  night = c.night > 0.48 && c.rain < 0.16;
   quiet = c.night > 0.3 || c.rain > 0.28;
   const rain = c.rain * 0.225,
     wind = 0.025 + c.wind * 0.105;

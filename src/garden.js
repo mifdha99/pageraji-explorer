@@ -27,6 +27,7 @@ function bush(x, z, h, red = false, base = 0) {
   const angle = rnd(0, pi),
     w = h * rnd(1.09, 1.49);
   shadeVolume(x, z, 0.334 * w, base + h);
+  if (base < 0.08 && h > 0.65) root.ao(x, z, w * 1.22, w * 0.95, 0.025);
   const color = red
     ? [1.17, 1.11, 1.23]
     : sample([
@@ -341,6 +342,7 @@ export function outerGardens() {
       w = h * (palm ? 0.68 : 0.85);
     root.rod([x, 0, z], [x, b + 0.18 * h, z], r, r * 0.62, [0.79, 0.73, 0.65], 5, 'palm', h / 4);
     root.block(x, z, r * 1.9, r * 1.9, b + 0.12 * h);
+    root.ao(x, z, 3.1, 3.1, 0.024);
     const cell = palm ? 0 : sample([1, 3]);
     const tint = shade([0.61, 0.64, 0.57], rnd(0.88, 1.27));
     for (let j = 0; j < 3; j++)
@@ -378,6 +380,126 @@ export function outerGardens() {
           for (let i = 0; i < 2; i++)
             sprig(a, 0, b, h * 1.68, h, angle + pi * 0.5 * i, 0.05, 3, [0.85, 1, 0.87]);
         }
+      }
+    }
+  }
+}
+
+// Estimated paddies in open spaces. Rows stop before the independent road
+// corridor and house footprints, regardless of the planting seed.
+export function ricePlots() {
+  for (let x = -520; x <= 520; x += 14)
+    for (let z = -520; z <= 520; z += 14) {
+      if (dist(x, z) > 536 || (x < 49 && dist(x, z) < 120)) continue;
+      if (x < 292 && sin(x * 0.031) + cos(z * 0.025) < 0.23) continue;
+      const gap = roadDistance(x, z);
+      if (gap < 10.25 || gap > 38 || obstacle(x, z, 9.72)) continue;
+      const hue = sample([
+        [0.7, 0.81, 0.52],
+        [0.6, 0.8, 0.61],
+        [0.75, 0.91, 0.72],
+        [0.87, 0.82, 0.62],
+      ]);
+      const maturation = rnd(0.77, 1.12);
+      const a = rnd(-0.24, 0.22);
+      for (let i = -4; i <= 4; i++)
+        for (let j = -5; j <= 5; j++) {
+          const px = x + i * 1.47 + rnd(-0.09, 0.09),
+            pz = z + j * 1.225 + rnd(-0.074, 0.074);
+          const h = maturation * rnd(0.86, 1.12);
+          sprig(
+            px,
+            -0.081 * h,
+            pz,
+            1.92,
+            h,
+            a + ((i + j) % 2) * pi * 0.42,
+            rnd(0.09, 0.26),
+            0,
+            shade(hue, rnd(0.68, 0.88)),
+            0,
+            'padi',
+          );
+        }
+    }
+}
+export function plantEdges() {
+  for (const { x, z, len, dx, dz, half } of segments) {
+    const yaw = Math.atan2(-dz, dx);
+    for (let at = 0; at < len; at += rnd(1.27, 2.37)) {
+      const X = x + (dx * at) / len,
+        Z = z + (dz * at) / len;
+      if (dist(X, Z) > 528) continue;
+      const nearby = dist(X, Z) < 132;
+      for (const side of [-1, 1]) {
+        const p = new Plot(X, Z, yaw);
+        const depth = half + rnd(0.23, 0.56);
+        const [sx, sz] = p.xz(0, depth * side);
+        if (roadDistance(sx, sz) < 0.14 || obstacle(sx, sz, 0.18)) continue;
+        const h = rnd(0.14, 0.54),
+          clump = rnd();
+        if (clump > 0.56) {
+          const w = rnd(0.68, 1.56),
+            v = depth * side;
+          p.face(
+            [-w * 0.55, 0.022, v + side * 0.54],
+            [w * 0.5, 0.019, v + side * 0.47],
+            [w * 0.36, 0.021, v - side * 0.21],
+            [-w * 0.23, 0.019, v - side * 0.1],
+            [
+              [0.67, 0.68, 0.46],
+              [0.61, 0.59, 0.46],
+              [0.87, 0.79, 0.72],
+              [0.87, 0.76, 0.54],
+            ],
+            'litter',
+            [w * 0.42, 0.41],
+          );
+        }
+        for (let k = 0; k < (nearby ? 5 : 3); k++) {
+          const d = depth + (0.53 * k) / 3;
+          const [px, pz] = p.xz(rnd(-0.61, 0.61), side * d);
+          if (roadDistance(px, pz) < 0.12 || obstacle(px, pz, 0.17)) continue;
+          const high = h * rnd(0.67, 1.28) * (k === 0 ? 0.68 : 1);
+          const weed = k > 0 && clump < 0.27;
+          sprig(
+            px,
+            -high * (weed ? 0.15 : 0.061),
+            pz,
+            high * (weed ? 1.6 : 1.46),
+            high,
+            yaw + rnd(-1.34, 1.34),
+            high * rnd(-0.13, 0.12),
+            weed ? 2 : 1,
+            shade([0.74, 0.79, 0.84], rnd(0.53, 0.99)),
+            0,
+            'verge',
+          );
+        }
+        if (clump > 0.83) {
+          const [px, pz] = p.xz(0, side * rnd(half + 1.26, half + 2.27));
+          if (roadDistance(px, pz) < 0.95 || obstacle(px, pz, 0.79)) continue;
+          const h = rnd(0.94, 2.12);
+          root.ao(px, pz, h * 0.87, h * 0.83, 0.022);
+          for (let j = 0; j < 2; j++)
+            sprig(px, -0.099 * h, pz, h, h, yaw + j * pi * 0.5, 0.08, 3, [0.52, 0.64, 0.67], 0.06, 'verge');
+        }
+        if (nearby && clump > 0.4)
+          for (let j = 0; j < 5; j++) {
+            const u = rnd(-0.9, 0.91),
+              v = side * (half + rnd(-0.29, 0.26));
+            const q = p.at(u, v, rnd(0, pi)),
+              w = rnd(0.03, 0.097);
+            const C = sample(['#b08d46', '#735236', '#7e6b44', '#a78c56', '#826949']);
+            q.face(
+              [-w, 0.047, 0],
+              [0, 0.048, 0.48 * w],
+              [w, 0.054, 0],
+              [0.15 * w, 0.053, -0.31 * w],
+              [C, C, shade(C, 0.63), shade(C, 0.48)],
+              'leaf',
+            );
+          }
       }
     }
   }

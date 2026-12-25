@@ -75,12 +75,13 @@ function house(b) {
     h = base + (tk ? 3.48 : special ? 3.11 : rnd(2.83, 3.47));
   const porch = special ? 1.98 : Math.min(d * 0.25, rnd(1.24, 2.13)),
     face = f - porch;
+  p.levelHouse(w, d, base);
   const paint = special ? '#f7f2dd' : tk ? '#edcc92' : sample(colors);
   const frame = tk ? '#447260' : sample([wood, '#5b473c', '#876348', '#607772', '#4c564a']);
   const body = shade(paint, 1.17);
   p.box(0, (h + base) / 2 - 0.059, -porch / 2, w, h - base - 0.08, d - porch, '#bdb4a1');
-  p.box(0, base / 2, 0, w + 0.27, base, d + 0.19, '#77695b');
-  p.box(0, base - 0.045, 0, w + 0.35, 0.114, d + 0.3, '#bcb19a');
+  p.box(0, base / 2, 0, w + 0.27, base, d + 0.19, [0.76, 0.67, 0.55], 'cement', 2.25);
+  p.box(0, base - 0.045, 0, w + 0.35, 0.114, d + 0.3, [1.35, 1.31, 1.17], 'cement', 2.5);
   p.ao(0, 0, w * 1.6, d * 1.5);
   const endH = h - 0.18;
   wall(p, 0, base, face + 0.014, w, endH - base, false, shade(body, 0.68));
@@ -117,20 +118,76 @@ function house(b) {
     p.box(X, h - 0.36, f - 0.16, 0.28, 0.24, 0.34, frame);
     if (i === count) continue;
     const mid = (w - 0.45) * ((i + 0.5) / count - 0.5);
+    if (wide) {
+      const rail = h - 0.52;
+      // Slatted ventilation, recessed into a dark lintel.
+      if (rail - 0.165 > base + 2.45) {
+        p.box(mid, rail, face + 0.03, 1.28, 0.235, 0.063, '#3a322a');
+        for (let k = -1; k <= 1; k++) p.box(mid, rail + 0.082 * k, face + 0.074, 1.32, 0.039, 0.08, frame);
+      }
+    }
     if (i === Math.floor(count / 2) || (tk && i % 2 === 1)) {
       p.box(mid, base + 1.225, face + 0.044, 1.67, 2.45, 0.151, '#514339');
       panel(p, mid, base + 0.01, face + 0.127, 1.57, 2.39, 0, [1.22, 1.16, 1.1]);
       for (const side of [-1, 1])
         p.box(mid + side * 0.124, base + 1.14, face + 0.154, 0.032, 0.188, 0.056, '#af9155');
+      if (wide) {
+        // Hanging porch light and woven mat.
+        const line = f - 0.7;
+        p.rod([mid, h - 0.16, line], [mid, h - 0.47, line], 0.014, 0.014, '#39382e', 5);
+        p.rod([mid, h - 0.55, line], [mid, h - 0.43, line], 0.179, 0.046, '#475142', 10);
+        p.bulb(mid, h - 0.574, line, 0.063, 0.085, 0.063, '#f1e7bb', 'bulbs', 0);
+        p.ground(mid, face + 0.48, 1.03, 0.55, '#8e643d', 'solid', base + 0.023);
+        for (const k of [-1, 1])
+          p.ground(mid + 0.39 * k, face + 0.48, 0.041, 0.54, '#443927', 'solid', base + 0.027);
+      }
       const n = Math.max(1, Math.ceil(base / 0.18) - 1);
       for (let j = 1; j <= n; j++) {
         const hh = base * (1 - j / (n + 1));
-        p.box(mid, hh / 2, f + 0.12 + j * 0.274, 2.06, hh, 0.287, '#9b9283');
-        p.box(mid, hh - 0.016, f + 0.134 + j * 0.274, 2.09, 0.037, 0.303, '#c4bca9');
+        p.box(mid, hh / 2, f + 0.12 + j * 0.274, 2.06, hh, 0.287, [1.08, 1.06, 1.02], 'cement', 1.55);
+        p.box(mid, hh - 0.016, f + 0.134 + j * 0.274, 2.09, 0.037, 0.303, [1.65, 1.65, 1.53], 'cement', 1.55);
       }
       p.block(mid, f + 0.23 + n * 0.138, 2.09, 0.29 * n + 0.16, base);
     } else {
       windowFrame(p, mid, base + 1.54, face + 0.02, Math.min(w / count - 0.6, 2.04), 1.66, frame);
+      if (wide && (special || i % 2 === 0)) {
+        const y = base + (special ? 0.698 : 0.021),
+          depth = f - (special ? 0.16 : 0.52);
+        // Small clay planters placed on the ledge or porch slab.
+        for (const s of [-1, 1]) {
+          const cx = mid + s * 0.59,
+            cz = depth,
+            q = p.at(cx, cz, 0.14 * i);
+          const pot = s === -1 ? '#9a5540' : '#77543a';
+          q.rod([0, y, 0], [0, y + 0.247, 0], 0.109, 0.163, pot, 9);
+          q.rod([0, y + 0.212, 0], [0, y + 0.26, 0], 0.177, 0.177, '#b56f4d', 9);
+          q.bulb(0, y + 0.24, 0, 0.16, 0.039, 0.16, '#332e20', 'solid', 0);
+          const k = 0.59 + 0.126 * Math.sin(i + id + s);
+          for (let a = 0; a < 3; a++) {
+            const plant = q.at(0, 0, (a * pi) / 3);
+            plant.face(
+              [-k * 0.66, y + 0.15, 0],
+              [k * 0.66, y + 0.15, 0],
+              [k * 0.66, y + 0.15 + k, 0.035],
+              [-k * 0.66, y + 0.15 + k, 0.035],
+              [
+                [0.38, 0.39, 0.33],
+                [0.38, 0.39, 0.33],
+                [0.85, 0.84, 0.78],
+                [0.85, 0.84, 0.78],
+              ],
+              'verge',
+              null,
+              [
+                [0.008, 0.005],
+                [0.492, 0.005],
+                [0.492, 0.493],
+                [0.008, 0.493],
+              ],
+            );
+          }
+        }
+      }
       if (special) {
         p.box(mid, base + 0.31, f - 0.16, (w - 0.45) / count - 0.16, 0.62, 0.17, '#a29980');
         p.box(mid, base + 0.654, f - 0.16, (w - 0.45) / count - 0.14, 0.072, 0.237, '#5d4338');
@@ -154,7 +211,7 @@ function bank(x, z, yaw, len, h, cap = false) {
   for (const dir of [0, pi]) wall(p.at(0, 0, dir), 0, 0, 0.166, len, h, true, [0.916, 0.978, 0.93]);
   for (const side of [-1, 1])
     wall(p.at(side * (len / 2 + 0.003), 0, (side * pi) / 2), 0, 0, 0, 0.324, h, true, [0.82, 0.865, 0.87]);
-  if (cap) p.box(0, h, 0, len + 0.01, 0.072, 0.363, '#938879');
+  if (cap) p.box(0, h, 0, len + 0.01, 0.072, 0.363, [1, 1.04, 1.02], 'cement', 1.66);
   p.block(0, 0, len, 0.326, h + 0.04);
 }
 function junction() {
@@ -235,8 +292,9 @@ export function outerHomes() {
     const f = d / 2,
       porch = Math.min(d * 0.23, 1.38),
       face = f - porch;
+    p.levelHouse(w, d, base);
     const tint = shade(sample(colors), 1.04);
-    p.box(0, base / 2, 0, w + 0.19, base, d + 0.2, '#9d9380');
+    p.box(0, base / 2, 0, w + 0.19, base, d + 0.2, [1.01, 0.98, 0.9], 'cement', 2.5);
     p.ao(0, 0, w * 1.52, d * 1.5);
     wall(p, 0, base, face, w, h - base, false, shade(tint, 0.74));
     wall(p.at(0, 0, pi), 0, base, f, w, h - base, false, tint);

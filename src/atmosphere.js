@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mats, surface, lamps, canvasMap } from './kit.js';
 import { height } from './geo';
 import { climate, describe } from './climate';
+import { showers } from './showers.js';
 import { weatherAudio } from './audio.js';
 
 const mix = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t);
@@ -9,8 +10,17 @@ const mix = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t);
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const full = 2 * Math.PI;
 const animated = { seconds: { value: 0 }, strength: { value: 0.14 } };
-const vegetation = ['foliage', 'fronds', 'meadow'];
+const vegetation = ['foliage', 'fronds', 'meadow', 'verge', 'padi'];
 function windShader(shader) {
+  // A leaf card contains many blade orientations. Transmit light from both sides,
+  // but let opaque geometry and other crowns shadow the card in world space.
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <lights_lambert_pars_fragment>',
+    T.ShaderChunk.lights_lambert_pars_fragment.replace(
+      'saturate( dot( geometryNormal, directLight.direction ) )',
+      '.59 + .31 * abs(dot(geometryNormal,directLight.direction))',
+    ),
+  );
   Object.assign(shader.uniforms, animated);
   shader.vertexShader =
     'uniform float seconds; uniform float strength;\n' +
@@ -162,8 +172,10 @@ export function atmosphere(scene, sphere, light, gpu) {
   const warm = new T.PointLight(0xffba6a, 0, 12, 1.87);
   const lamp = new T.PointLight(0xffbf74, 0, 11, 1.78);
   if (gpu) scene.add(lamp, warm);
-  for (const v of vegetation) mats[v].onBeforeCompile = windShader;
-  const rain = precipitation();
+  for (const v of vegetation) {
+    mats[v].onBeforeCompile = windShader;
+  }
+  const rain = precipitation(gpu ? showers(scene) : null);
   const frame = (focus, camera, t, quality, study) => {
     const key = study ? 'ref' : Math.floor(climate.minute) + climate.preset + climate.values.join('/');
     const changed = key !== last || quality !== previous;
@@ -181,7 +193,11 @@ export function atmosphere(scene, sphere, light, gpu) {
       scene.background.copy(c.mist);
       mats.far.color.copy(c.mist).multiplyScalar(1.23);
       mats.far.color.r *= 1.24;
-      for (const id of vegetation) mats[id].color.copy(c.tint);
+      for (const id of vegetation) {
+        const m = mats[id];
+        if (m.isMeshBasicMaterial) m.color.copy(c.tint).multiplyScalar(0.86);
+        else m.color.setRGB(1, 1.016, 1.08).multiplyScalar(1.02 + c.cloud * 0.19 + c.night * 0.09);
+      }
       mats.asphalt.roughness = 1 - 0.39 * c.water;
       mats.asphalt.normalScale.setScalar(0.57 - 0.27 * c.water);
       mats.asphalt.color.setScalar(1 - 0.16 * c.water);
@@ -221,15 +237,15 @@ export function atmosphere(scene, sphere, light, gpu) {
       lamp.intensity = warm.intensity = 0;
       for (const lens of halos) lens.visible = false;
     }
+    surface.rainClock.value.set(t, c.rain);
     animated.seconds.value = t;
     rain(c, t, quality, camera);
     return c;
   };
   return frame;
 }
-// Rain is composited in the viewport, with a separate depth-scaled layer of
-// ground impacts. Numbers depend on the selected performance level.
-function precipitation() {
+// WebGL uses a 3D shower. Retain a lightweight screen pass for the CPU mode.
+function precipitation(volume) {
   const canvas = document.getElementById('weatherFX'),
     ctx = canvas.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -243,6 +259,7 @@ function precipitation() {
     lightning = -100,
     wasDry = true;
   return (c, t, quality, camera) => {
+    if (volume) volume(c, t, quality, reduced);
     if (c.rain <= 0) {
       if (!wasDry) ctx.clearRect(0, 0, canvas.width, canvas.height);
       wasDry = true;
@@ -270,6 +287,7 @@ function precipitation() {
       ctx.fillRect(0, 0, w, h);
     }
     weatherAudio(c, thunder);
+    if (volume) return;
     const count = Math.min(
       drops.length,
       (quality === 'Rendah' ? 344 : quality === 'Sedang' ? 584 : 850) * (reduced ? 0.52 : 1) * c.rain,

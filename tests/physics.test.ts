@@ -291,3 +291,59 @@ test('preset cuaca, genangan, waktu WIB dan siklus otomatis melewati tengah mala
   assert.equal(describe(makeClimate({ preset: 'Usai hujan' })).rain, 0);
   assert.equal(describe(makeClimate({ preset: 'Usai hujan' })).water, 0.96);
 });
+
+test('relief kontinu, tidak datar, tinggi jalan di atas tanah dan slope stabil', () => {
+  approx(height(0, 0), 0);
+  let lo = 0,
+    hi = 0;
+  for (let x = -500; x <= 500; x += 2)
+    for (let z = -500; z <= 500; z += 2) {
+      if (Math.hypot(x, z) > 500) continue;
+      const y = height(x, z);
+      assert(Number.isFinite(y));
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+      // Continuity at grid edges and inside the two triangles.
+      assert(Math.abs(y - height(x + 0.001, z - 0.001)) < 0.00018);
+    }
+  assert(lo < -26 && hi > 21 && hi - lo < 49);
+  for (const { x, z, dx, dz, len, idx } of segments) {
+    const count = Math.ceil(len / (idx < 2 ? 1.15 : 1.89));
+    for (let j = 1; j <= count; j++) {
+      const X = x + (dx * j) / count,
+        Z = z + (dz * j) / count;
+      if (Math.hypot(X, Z) > 500) continue;
+      const u = X - (dx / count) * 0.5,
+        v = Z - (dz / count) * 0.5;
+      const floor = height(u, v);
+      const mid = (height(X, Z) + height(X - dx / count, Z - dz / count)) * 0.5;
+      assert(Math.abs(floor - mid) < 0.006);
+      assert(groundY(u, v) > floor && groundY(u, v) <= floor + 0.043);
+    }
+  }
+});
+test('kamera mata sejajar arah jalan, kendali saat menanjak, reset dan pergantian mode', () => {
+  const p = free();
+  p.switchView();
+  assert(p.firstPerson);
+  const eye = p.eyePose(0, 0);
+  approx(eye.y - groundY(p.x, p.z), 1.635);
+  approx(Math.atan2(eye.tx - eye.x, eye.z - eye.tz), p.yaw);
+  p.rotate(0.07, 5);
+  for (let i = 0; i < 850; i++) {
+    p.step(1 / 60, { forward: 1, right: 0, run: true });
+    const pose = p.eyePose(i * 0.1, 1);
+    assert(Math.abs(pose.y - groundY(pose.x, pose.z) - settings.camera.eye) < 0.061);
+    assert(Math.hypot(pose.x - p.x, pose.z - p.z) <= 0.01801);
+  }
+  assert.equal(p.tilt, 1.25);
+  p.switchView();
+  assert(!p.firstPerson);
+  assert(p.pitch <= 0.92 && p.tilt <= 0.92);
+  p.switchView();
+  p.reset();
+  assert(p.firstPerson);
+  assert(p.relocate(places[2]));
+  assert(p.firstPerson);
+  assert.equal(p.recoveries, 0);
+});

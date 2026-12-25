@@ -327,7 +327,11 @@ export function software(canvas) {
     road = mesh.name === 'asphalt';
     pool = mesh.name === 'pools';
     if (alpha === 0) return;
-    shadowed = !!data.c && mesh.receiveShadow && !m.isMeshBasicMaterial;
+    shadowed =
+      !!data.c &&
+      mesh.receiveShadow &&
+      !m.isMeshBasicMaterial &&
+      !(motion && (mesh.name === 'foliage' || mesh.name === 'fronds'));
     for (let i = 0; i < pos.length; i += 3) {
       const x = pos[i],
         y = pos[i + 1],
@@ -340,7 +344,7 @@ export function software(canvas) {
     const shortRange =
       mesh.name === 'vehicle'
         ? 11
-        : mesh.name === 'meadow'
+        : ['verge', 'padi', 'litter', 'meadow'].includes(mesh.name)
           ? 8
           : mesh.name === 'solid'
             ? 24
@@ -403,7 +407,11 @@ export function software(canvas) {
           V = nx * elem[2] + ny * elem[6] + nz * elem[10];
         const len = Math.sqrt(X * X + Y * Y + V * V) || 1;
         const L = weather.dir;
-        const dir = Math.max(0, (L.x * X + L.y * Y + L.z * V) / len);
+        const lambert = (L.x * X + L.y * Y + L.z * V) / len;
+        const dir =
+          mesh.name === 'foliage' || mesh.name === 'fronds'
+            ? 0.59 + 0.31 * Math.abs(lambert)
+            : Math.max(0, lambert);
         const hemi = weather.hemi * 0.316,
           light = weather.power * 0.265 * dir;
         sr = hemi * weather.ambient.r + light * weather.sun.r;
@@ -532,7 +540,7 @@ export function software(canvas) {
           if (
             far > 41 ||
             (far > 14 && obj.name === 'vehicle') ||
-            (far > 12 && ['meadow', 'shadow', 'leaf'].includes(obj.name)) ||
+            (far > 12 && ['meadow', 'shadow', 'leaf', 'verge', 'padi', 'litter'].includes(obj.name)) ||
             (far > 37 && ['solid', 'foliage', 'fronds'].includes(obj.name))
           )
             continue;

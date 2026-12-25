@@ -1,12 +1,12 @@
 import * as T from 'three';
 import { surface } from './kit.js';
-import slope from './gradient.json';
+import { slopeAt, height } from './surface';
 
-// A low-resolution mirror across the same sloping plane used for walking.
+// A low-resolution mirror across a tangent plane near the viewer.
 // Only the above-ground layer is visible to this camera. Never sample a target
 // while drawing into it. Reuse the prior projection between refreshes.
 export function roadMirror(renderer, scene, sky) {
-  const normal = new T.Vector3(-slope.x, 1, -slope.z).normalize();
+  const normal = new T.Vector3(0, 1, 0);
   const plane = new T.Plane().setFromNormalAndCoplanarPoint(normal, new T.Vector3(0, 0.038, 0));
   const image = new T.PerspectiveCamera();
   const direction = new T.Vector3(),
@@ -52,6 +52,11 @@ export function roadMirror(renderer, scene, sky) {
       surface.sheet.value = target.texture;
     }
     target.setSize(width, Math.round(width * 0.67));
+    const x = origin.x + view.x * 6,
+      z = origin.z + view.z * 6;
+    const slope = slopeAt(x, z);
+    normal.set(-slope.x, 1, -slope.z).normalize();
+    plane.setFromNormalAndCoplanarPoint(normal, new T.Vector3(x, height(x, z) + 0.038, z));
     image.position.copy(origin).addScaledVector(normal, -2 * plane.distanceToPoint(origin));
     image.up.set(0, 1, 0).applyQuaternion(camera.quaternion).reflect(normal);
     image.lookAt(direction.reflect(normal).add(image.position));

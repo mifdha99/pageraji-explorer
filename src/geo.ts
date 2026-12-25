@@ -1,13 +1,14 @@
 import area from './area.json';
 import outer from './outer.json';
-import gradient from './gradient.json';
+import { height } from './surface';
+export { height } from './surface';
 import { settings } from './config';
 
 export const { center, radius } = settings;
 export const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 export const dist = Math.hypot;
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-export const height = (x: number, z: number) => x * gradient.x + z * gradient.z;
+
 export const fromMeters = (x: number, z: number) => [center[0] - z / area.north, center[1] + x / area.east];
 export const toMeters = (lat: number, lon: number) => [
   (lon - center[1]) * area.east,

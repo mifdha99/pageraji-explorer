@@ -2,33 +2,36 @@
 
 [Mainkan](https://mifdha99.github.io/pageraji-explorer/) · [Panduan](README.md) · [Tangkapan layar](screenshots/)
 
-## Hasil pada versi 500 m
+## Versi dengan relief, hujan 3D dan dua kamera
 
-Build TypeScript dan Vite berhasil. Semua **13 kelompok uji** lulus. Lingkungan rekonstruksi diukur dalam meter lokal dari pin awal **−7.4009092, 109.1586991**. Batas dan rute diuji di model. Kecocokan geometri dengan survei lapangan atau foto setiap bangunan belum dibuktikan.
+Build TypeScript dan Vite berhasil. Semua **15 kelompok uji** lulus. Lingkungan rekonstruksi diukur dalam meter lokal dari pin awal **−7.4009092, 109.1586991**. Batas dan rute diuji di model. Kecocokan geometri dengan survei lapangan atau foto setiap bangunan belum dibuktikan.
 
 | Pemeriksaan | Hasil dan batas |
 | --- | --- |
-| Data | Ada 393 tapak OSM termasuk latar. Pusat 288 bangunan hasil pemodelan berada di dalam lingkaran. Gradien kawasan menggunakan 830 sampel GLO-30. Posisi pohon, lampu, sawah, detail bangunan, kendaraan dan perkerasan adalah perkiraan. |
+| Data | Ada 393 tapak OSM termasuk latar. Pusat 288 bangunan hasil pemodelan berada di dalam lingkaran. Ketinggian dan tiga rentang cakrawala memakai GLO-30. Posisi pohon, lampu, sawah, detail bangunan, kendaraan dan perkerasan adalah perkiraan. |
+| Permukaan | Sampel uji berjarak 2 m mencakup 196.313 titik di dalam radius. Nilai relatif pada titik tersebut −26,57 sampai +21,08 m. Pada titik tengah subdivisi garis jalan, perbedaan tinggi antara interpolasi memanjang dan permukaan dasar di bawah jalan kurang dari 6 mm. Ini pemeriksaan konsistensi numerik, tanpa pengukuran lapangan. |
 | Navigasi | Panjang garis tengah model di dalam lingkaran sekitar 3,96 km, termasuk cabang. Pada satu ruas timur, jalur dipindahkan secara lokal hingga sekitar 2,5 m untuk menghindari benturan dengan bangunan OSM 850987561. |
-| Penghalang | Dalam aplikasi ada 3.564 volume penghalang. Nol dari 15.877 sampel garis tengah pada interval 25 cm terhalang setelah koreksi. Hitungan sampel memasukkan awal setiap segmen. Ini tidak menguji seluruh lebar jalan. Uji kode juga memeriksa setiap tapak, tembok tipis, lengan kamera dan tajuk. |
-| Karakter | Start 5,3 m dari pin di gang barat. Idle, Walk, Run, posisi kaki, perubahan arah, gravitasi, pemulihan dan reset diuji. Gerak ditahan hingga permukaan siap. Kecepatan jalan 1,58 m/s dan lari 4,50 m/s. |
+| Penghalang | Dalam aplikasi ada 3.610 volume penghalang. Nol dari 15.877 sampel garis tengah pada interval 25 cm terhalang setelah koreksi. Hitungan sampel memasukkan awal setiap segmen. Ini tidak menguji seluruh lebar jalan. Uji kode juga memeriksa setiap tapak, tembok tipis, lengan kamera dan tajuk. |
+| Karakter | Tinggi GLB 1,752 m. Mulai 5,3 m dari pin di gang barat. Idle, Walk, Run, posisi kaki, perubahan arah, gravitasi, pemulihan dan reset diuji. Gerak ditahan hingga permukaan siap. Kecepatan jalan 1,58 m/s dan lari 4,50 m/s. |
 | Batas | Uji 72 sudut di cakram bebas mencakup diagonal serta lari. Karakter juga melintasi koridor utama ke pertigaan utara dan batas selatan dengan penghalang rumah. Uji Chromium melalui Jalur selatan berhenti di **500,0 m** pada X 61,00 m dan Z 496,27 m, menampilkan “Batas area eksplorasi” dan mencatat nol pemulihan. |
+| Kamera | Tombol V dan sentuhan ikon mata diuji di Chromium. Dalam mode ini karakter disembunyikan, arah dipertahankan dan posisi kamera diam 1,635 m di atas pijakan. Uji kode memeriksa 850 langkah simulasi serta perpindahan tempat. Uji browser memeriksa bergerak dan kembali ke awal dalam mode yang sama. |
 | Minimap | Enam posisi pindah diuji terhadap fondasi. Browser menguji jalur utara dan timur, reset, serta jalur selatan dengan penghalang adegan lengkap. |
 | Atmosfer | Pemeriksaan pilihan 12 cuaca, jam 23.59, siklus otomatis, WIB, kabut khusus, penyimpanan saat dimuat ulang dan pengembalian ke 09.15. Uji kode menguji waktu melewati tengah malam dan kebasahan aspal saat hujan berhenti. |
-| Visual | WebGL 2 dipaksa lewat SwiftShader untuk menguji kompilasi shader, tekstur kering, aspal basah dan pantulan, lampu jalan, hujan siang dan malam, kabut, senja serta perubahan tempat. Kualitas Rendah mengurangi efek. Tangkapan layar adalah keluaran aplikasi. |
+| Visual | WebGL 2 dipaksa lewat SwiftShader untuk menguji kompilasi shader, tekstur kering, aspal basah dan pantulan, lampu jalan, hujan siang dan malam, kabut, senja serta perubahan tempat. Kualitas Rendah mengurangi efek. Hujan WebGL diuji dengan garis spasial dan shader riak. Pada CPU, efek air disederhanakan. Tangkapan layar adalah keluaran aplikasi. |
 | Input | WASD, panah, Shift, perputaran dan zoom mouse, Esc, R, kualitas grafis, serta kontrol sentuh diperiksa. Gerak serentak joystick dan kamera mengubah arah dari 279,8° ke 323,1° sambil berjalan. Lari mencapai 4,50 m/s. Kontrol utama lolos pemeriksaan tumpang tindih di 852 × 393. |
+| Suara | Tombol audio diaktifkan saat bergerak dalam uji sentuh dan desktop tanpa kesalahan JavaScript. Belum ada pengukuran akustik atau rekaman suara di lokasi. |
 | Akses | Pembanding menguji ID, URL serta pelepasan iframe melalui respons tiruan. Pengujian mencakup GLB terputus dan coba ulang, tekstur gagal, kunci kosong, HTTP 403 simulasi, kuota, dan jaringan. Tidak ada permintaan Map Tiles berbayar atau uji Google 3D dengan kunci aktif. |
 
 ## Kinerja
 
-Chromium headless 138.0.7204.0 di Linux x86-64, mesin virtual AMD EPYC 9V74. Jalur Canvas CPU dipilih saat emulator GPU terdeteksi. Rata-rata diperoleh dari requestAnimationFrame selama 2,8 detik diam dan 4,8 detik berjalan sesudah pemanasan 950 ms. Jam 09.15, cerah, server lokal. Ukuran kolom terakhir adalah resolusi render gerak adaptif, bukan ukuran layar.
+Chromium headless 138.0.7204.0 di Linux x86-64, lingkungan virtual Intel Xeon Platinum 8573C. Jalur Canvas CPU dipilih saat emulator GPU terdeteksi. Rata-rata diperoleh dari requestAnimationFrame selama 2,8 detik diam dan 4,8 detik berjalan sesudah pemanasan 950 ms. Jam 09.15, cerah, server lokal. Kolom terakhir menunjukkan resolusi internal saat bergerak. Resolusi turun untuk menjaga kelancaran jalur perangkat lunak.
 
 | Tampilan | Waktu hingga siap | FPS diam | FPS jalan | Frame jalan | P95 jalan | Resolusi gerak |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Desktop 1366 × 825, Sedang | 4,82 dtk | 8,82 | 14,13 | 68 dalam 4,814 dtk | 154,2 ms | 355 × 214 |
-| Emulasi sentuh 393 × 852, Rendah | 3,78 dtk | 42,83 | 28,20 | 136 dalam 4,824 dtk | 54,0 ms | 184 × 399 |
+| Desktop 1366 × 825, Sedang | 4,88 dtk | 22,74 | 25,41 | 122 dalam 4,801 dtk | 45,4 ms | 355 × 214 |
+| Emulasi sentuh 393 × 852, Rendah | 5,63 dtk | 49,54 | 31,58 | 152 dalam 4,814 dtk | 37,7 ms | 184 × 399 |
 
-Saat diam, resolusi kembali ke 1162 × 702 atau 346 × 750. Jalur WebGL paksa dengan SwiftShader pada 1366 × 825 kualitas Sedang mencatat pembacaan sesaat 1,3 FPS sebelum skenario cuaca. Proses simulasi GPU sepenuhnya memakai perangkat lunak. Performa dapat berbeda antarproses. **30 FPS stabil belum terbukti** dan perangkat Android serta GPU fisik belum diuji.
+Saat diam, resolusi kembali ke 1162 × 702 atau 346 × 750. Jalur WebGL paksa dengan SwiftShader pada 1366 × 825 kualitas Sedang mencatat pembacaan sesaat 0,3 FPS sebelum skenario cuaca, ketika proses uji lain aktif. Uji WebGL terpisah menunjukkan 1,3 FPS saat awal dan 0,8 FPS saat berjalan dengan SwiftShader. Ini adalah pembacaan singkat panel diagnostik pada jalur yang dipaksa untuk memeriksa tampilan dan kompilasi shader. Pengunjung dengan SwiftShader memakai jalur CPU secara otomatis. Proses simulasi GPU sepenuhnya memakai perangkat lunak. Performa dapat berbeda antarproses. **30 FPS stabil belum terbukti** dan perangkat Android serta GPU fisik belum diuji.
 
 ## Mengulang uji
 
@@ -66,6 +69,7 @@ Dari terminal lain di shell POSIX jalankan
 
 ```sh
 APP_URL=http://127.0.0.1:8385/gpu/ node tests/browser.mjs weatherGL
+APP_URL=http://127.0.0.1:8385/gpu/ node tests/browser.mjs webgl
 APP_URL=http://127.0.0.1:8385/invalid/ node tests/browser.mjs invalid
 ```
 

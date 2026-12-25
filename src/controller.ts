@@ -34,6 +34,20 @@ export class Explorer {
   vz = 0;
   vy = 0;
   active = false;
+  firstPerson = false;
+  switchView() {
+    this.firstPerson = !this.firstPerson;
+    const pitch = clamp(this.pitch, this.firstPerson ? -1.15 : -0.19, this.firstPerson ? 1.25 : 0.92);
+    this.pitch = this.tilt = pitch;
+  }
+  eyePose(phase: number, strength: number) {
+    const a = this.yaw,
+      side = 0.018 * strength * Math.sin(phase);
+    const x = this.x + side * Math.cos(a),
+      z = this.z + side * Math.sin(a);
+    const y = this.y + camera.eye - 0.017 * strength * Math.cos(phase * 2);
+    return { x, y, z, tx: x + Math.sin(a), ty: y - Math.tan(this.pitch), tz: z - Math.cos(a) };
+  }
   recoveries = 0;
   last = [this.x, this.z];
   get distance() {
@@ -56,7 +70,7 @@ export class Explorer {
   reset() {
     const active = this.active,
       recoveries = this.recoveries;
-    Object.assign(this, new Explorer(), { active, recoveries });
+    Object.assign(this, new Explorer(), { active, recoveries, firstPerson: this.firstPerson });
   }
   relocate({ x, z, yaw }: { x: number; z: number; yaw: number }) {
     if (!this.active || dist(x, z) > radius || roadDistance(x, z) > -0.38 || obstacle(x, z, 0.45))
@@ -81,7 +95,7 @@ export class Explorer {
   }
   rotate(x: number, y: number) {
     this.view += x;
-    this.tilt = clamp(this.tilt + y, -0.19, 0.92);
+    this.tilt = clamp(this.tilt + y, this.firstPerson ? -1.15 : -0.19, this.firstPerson ? 1.25 : 0.92);
   }
   dolly(delta: number) {
     this.zoom = clamp(this.zoom + delta, camera.min, camera.max);

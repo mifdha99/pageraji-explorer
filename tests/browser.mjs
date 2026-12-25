@@ -118,6 +118,35 @@ try {
   await page.waitForSelector('body[data-screen=game]');
   await page.waitForTimeout(550);
   await shot(mode + '-jalan');
+  if (['look', 'lookGL', 'weatherGL', 'touch', 'desktop'].includes(mode)) {
+    if (mobile) await page.tap('#pov');
+    else await page.keyboard.press('v');
+    await page.waitForSelector('#pov[aria-pressed="true"]');
+    await page.waitForSelector('#notice', { state: 'hidden' });
+    await shot(mode + '-mata');
+    if (mode === 'touch' || mode === 'desktop') {
+      await click('audio');
+      assert.equal(await page.getAttribute('#audio', 'aria-pressed'), 'true');
+      await page.keyboard.down('w');
+      await page.waitForTimeout(1570);
+      await page.keyboard.up('w');
+      assert.notEqual(await dist(), 5.3);
+      await click('reset');
+      await page.waitForTimeout(460);
+      assert.equal(await page.getAttribute('#pov', 'aria-pressed'), 'true');
+      assert.equal(await dist(), 5.3);
+    }
+    if (mobile) await page.tap('#pov');
+    else await page.keyboard.press('v');
+    await page.waitForSelector('#pov[aria-pressed="false"]');
+  }
+  if (mode.startsWith('look')) {
+    await click('locate');
+    await page.locator('#places button').nth(2).click();
+    await page.waitForSelector('#notice', { state: 'hidden' });
+    await shot(mode + '-timur');
+    await click('reset');
+  }
   const initial = await dist();
   assert.equal(initial, 5.3);
   await click('menu');
@@ -292,7 +321,7 @@ try {
       assert.equal(await dist(), initial);
       await page.setViewportSize({ width: 852, height: 393 });
       await page.waitForTimeout(550);
-      const ids = ['#dial', '#stick', '#run', '#reset', 'footer'];
+      const ids = ['#dial', '#stick', '#run', '#reset', '#pov', 'footer'];
       const rects = await Promise.all(ids.map((id) => page.locator(id).boundingBox()));
       for (const [j, a] of rects.entries())
         for (const b of rects.slice(j + 1))

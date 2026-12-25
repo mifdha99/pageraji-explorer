@@ -446,6 +446,7 @@ body[data-screen='game'] .vignette {
   background: #182421f7;
 }
 #performance {
+  pointer-events: none;
   right: var(--left);
   bottom: calc(var(--bottom) + 32px);
   white-space: pre;
@@ -625,7 +626,7 @@ dialog .primary {
   }
   #performance {
     bottom: auto;
-    top: calc(var(--top) + 68px);
+    top: calc(var(--top) + 103px);
     font-size: 10px;
     padding: 8px;
   }
@@ -1324,5 +1325,43 @@ body.photo #weatherFX {
   }
   #doneSky {
     height: 36px;
+  }
+}
+
+#pov {
+  position: absolute;
+  top: calc(var(--top) + 56px);
+  right: var(--left);
+  color: #fff;
+  background: #0a1819d6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid #fff4;
+  border-radius: 28px;
+  height: 42px;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+#pov svg {
+  width: 21px;
+  height: 21px;
+}
+#pov[aria-pressed='true'] {
+  background: var(--accent);
+  color: #142923;
+}
+@media (pointer: coarse), (max-width: 780px) {
+  #pov {
+    width: 44px;
+    height: 44px;
+    top: calc(var(--top) + 51px);
+    padding: 0;
+  }
+  #pov span {
+    display: none;
   }
 }

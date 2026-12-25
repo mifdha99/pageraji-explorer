@@ -52,10 +52,14 @@ export function material(key, options = {}, basic = false) {
   return (mats[key] = new P({ side: T.DoubleSide, vertexColors: true, ...options }));
 }
 material('solid');
+material('cement', { map: imageMap('beton') });
+material('litter', { map: imageMap('serasah') });
+const grasses = imageMap('pematang');
+grasses.anisotropy = 1;
+for (const id of ['padi', 'verge']) material(id, { map: grasses, alphaTest: 0.46 }, true);
 // Atlases keep nearby window frames, doors, walls and planting in the same draw calls.
 material('teras', { map: imageMap('teras') });
-// Light transmitted through a cluster is represented in its albedo. Avoid
-// per-fragment shadow sampling on multiple overlapping, double-sided leaves.
+// Only canopy and large leaves receive dynamic lighting. The smallest tufts use prelit colour.
 for (const [id, file] of [
   ['foliage', 'kebun'],
   ['fronds', 'tajuk'],
@@ -63,7 +67,7 @@ for (const [id, file] of [
 ]) {
   const map = id === 'meadow' ? mats.fronds.map : imageMap(file);
   map.anisotropy = 1;
-  material(id, { map, alphaTest: id === 'meadow' ? 0.72 : 0.52 }, true);
+  material(id, { map, alphaTest: id === 'meadow' ? 0.72 : 0.52 }, id === 'meadow');
 }
 export function panel(p, x, y, z, w, h, cell, color = '#fff') {
   const u = (cell % 2) * 0.5,
@@ -138,6 +142,7 @@ export const surface = {
   mirrorProjection: { value: new T.Matrix4() },
   reflection: { value: 0 },
   water: { value: 0 },
+  rainClock: { value: new T.Vector2() },
   haze: { value: new T.Color() },
   aggregate: { value: imageMap('worn_asphalt') },
 };
@@ -169,6 +174,7 @@ paving.onBeforeCompile = (shader) => {
  uniform float reflection;
  uniform sampler2D aggregate;
  uniform float water;
+ uniform vec2 rainClock;
  uniform vec3 haze;
  float grit(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
  float patchAt(vec2 p){
@@ -217,6 +223,16 @@ paving.onBeforeCompile = (shader) => {
      vec2 wave=(normal.xy-nonPerturbedNormal.xy)*.043+vec2(stone-.05,noiseField-.5)*vec2(.016,.021);
      vec3 mirrored=texture2D(sheet,clamp(uv+wave,.002,.998)).rgb;
      reflected=mix(reflected,mirrored,reflection*horizon);
+   }
+   // Small wave fronts on wet asphalt follow the surface UVs, not the screen.
+   if(rainClock.y>.001 && puddle>.18 && length(vViewPosition)<19.){
+     vec2 cell=p*vec2(28.,32.);
+     float seed=grit(floor(cell)+.369);
+     float age=fract(rainClock.x*2.85+seed*16.);
+     vec2 drop=fract(cell)-.5+vec2(.18-seed*.36,.15-fract(seed*5.)*.3);
+     float ring=length(drop)-age*(.202+.145*seed);
+     float wavelet=(1.-smoothstep(.006,.035+fwidth(ring),abs(ring)))*(1.-age);
+     reflected+=(vec3(.061,.081,.099)+.31*reflected)*rainClock.y*wavelet*step(seed,.62);
    }
    float amount=(.12+.82*fres)*(.85*puddle+.14*water);
    outgoingLight=mix(outgoingLight,reflected,amount);
@@ -287,6 +303,9 @@ export function flush(scene) {
       'grass',
       'far',
       'meadow',
+      'litter',
+      'verge',
+      'padi',
       'pools',
       'bulbs',
       'cracks',
@@ -301,13 +320,15 @@ export function flush(scene) {
 }
 function batch(name, x, z) {
   const sz =
-    name === 'far'
-      ? 999
-      : Math.abs(x) > 125 || Math.abs(z) > 125
-        ? 56
-        : ['solid', 'vehicle', 'leaf', 'foliage', 'meadow', 'fronds', 'palm'].includes(name)
-          ? 21
-          : 73;
+    name === 'verge' || name === 'padi' || name === 'litter'
+      ? 23
+      : name === 'far'
+        ? 999
+        : Math.abs(x) > 125 || Math.abs(z) > 125
+          ? 56
+          : ['solid', 'vehicle', 'leaf', 'foliage', 'meadow', 'fronds', 'palm'].includes(name)
+            ? 21
+            : 73;
   const key = name + Math.floor(x / sz + 0.5) + '_' + Math.floor(z / sz + 0.5);
   if (!batches.has(key)) batches.set(key, { name, v: [], col: [], uv: [], i: [] });
   return batches.get(key);
@@ -324,7 +345,16 @@ export class Plot {
     return [this.x + x * this.c + z * this.s, this.z + z * this.c - x * this.s];
   }
   at(x, z, yaw = 0) {
-    return new Plot(...this.xz(x, z), this.yaw + yaw);
+    const child = new Plot(...this.xz(x, z), this.yaw + yaw);
+    child.level = this.level;
+    return child;
+  }
+  // A level plinth and roof, with a skirt descending to the local ground.
+  levelHouse(w, d, base) {
+    this.level = height(this.x, this.z);
+    for (const s of [-1, 1])
+      for (const t of [-1, 1])
+        this.level = Math.max(this.level, height(...this.xz((s * w) / 2, (t * d) / 2)) - base + 0.16);
   }
   block(x, z, w, d, top = 4) {
     solid(...this.xz(x, z), w, d, this.yaw, top);
@@ -332,7 +362,9 @@ export class Plot {
   vertex(b, x, y, z, col, u, v) {
     const X = this.x + x * this.c + z * this.s,
       Z = this.z + z * this.c - x * this.s;
-    b.v.push(X, y + height(X, Z), Z);
+    const building = this.level !== undefined && !['shadow', 'gravel'].includes(b.name);
+    const altitude = building && y > 0.009 ? this.level : height(X, Z) - (building ? 0.07 : 0);
+    b.v.push(X, y + altitude, Z);
     b.col.push(col[0], col[1], col[2]);
     b.uv.push(u, v);
   }

@@ -2,9 +2,9 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assets, settings } from './config';
 import { clamp } from './geo';
-import { canvasMap } from './kit.js';
+import { canvasMap, imageMap } from './kit.js';
 import type { Explorer } from './controller';
-import slope from './gradient.json';
+import { slopeAt } from './surface';
 export async function avatar() {
   const ctrl = new AbortController(),
     timer = setTimeout(() => ctrl.abort(), 18000);
@@ -14,6 +14,27 @@ export async function avatar() {
     const file = await new GLTFLoader().parseAsync(await res.arrayBuffer(), '');
     const model = file.scene,
       mixer = new T.AnimationMixer(model);
+    const cloth = imageMap('kain');
+    model.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.receiveShadow = true;
+        if (o.material.name === 'Kain') {
+          o.material.map = cloth;
+          o.material.needsUpdate = true;
+        }
+      }
+    });
+    // The walk cycle was authored on a flat floor. Align shoes to the terrain
+    // tangent at the root, counter-rotating the upper body to retain balance.
+    const upright = new T.Vector3(0, 1, 0),
+      align = new T.Quaternion();
+    const yaw = new T.Quaternion(),
+      correction = new T.Quaternion(),
+      chest = model.getObjectByName('Chest')!;
+    const upZ = new T.Vector3(0, 0, 1),
+      normal = new T.Vector3();
+    const originalChest = chest.quaternion.clone();
+    let slope = slopeAt(0, 0);
     const [idle, walk, run] = ['Idle', 'Walk', 'Run'].map((name) =>
       mixer.clipAction(T.AnimationClip.findByName(file.animations, name)!).play(),
     );
@@ -37,7 +58,7 @@ export async function avatar() {
       new T.Vector3(0, 0, 1),
       new T.Vector3(-slope.x, 1, -slope.z).normalize(),
     );
-    // Project a soft, articulated silhouette onto the independent inclined plane.
+    // Project a soft, articulated silhouette onto the local ground tangent.
     const root = new T.Group();
     root.add(model, contact);
     const ink = canvasMap(128, 128, () => {});
@@ -108,8 +129,16 @@ export async function avatar() {
     }
     let current = 0;
     function update(p: Explorer, dt: number, hide: boolean) {
+      if (root.position.x !== p.x || root.position.z !== p.z) {
+        slope = slopeAt(p.x, p.z);
+        contact.quaternion.setFromUnitVectors(upZ, normal.set(-slope.x, 1, -slope.z).normalize());
+        align.setFromUnitVectors(upright, normal);
+        silhouette.quaternion.copy(contact.quaternion);
+        silhouette.position.set(-0.88 * sx, 0.019 - 0.88 * (sx * slope.x + sz * slope.z), -0.88 * sz);
+      }
       root.position.set(p.x, p.y + 0.003, p.z);
-      model.rotation.y = -p.facing;
+      yaw.setFromAxisAngle(upright, -p.facing);
+      model.quaternion.copy(align).multiply(yaw);
       model.visible = !hide;
       contact.position.y = 0.013;
       current += (p.speed - current) * (1 - Math.exp(-dt * 23));
@@ -120,7 +149,11 @@ export async function avatar() {
       run.weight = move * fast;
       walk.timeScale = clamp(current / settings.motion.walk, 0.23, 1.3);
       run.timeScale = clamp(current / settings.motion.run, 0.54, 1.12);
+      chest.quaternion.copy(originalChest);
       mixer.update(dt);
+      originalChest.copy(chest.quaternion);
+      correction.copy(yaw).invert().multiply(align).multiply(yaw).invert();
+      chest.quaternion.premultiply(correction);
       project();
     }
     return {

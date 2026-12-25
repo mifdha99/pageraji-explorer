@@ -6,7 +6,7 @@ import { vehicles } from './vehicles.js';
 import { roadMirror } from './reflections.js';
 import { atmosphere } from './atmosphere.js';
 import { buildings, utilities, outerHomes } from './buildings.js';
-import { gardens, outerGardens } from './garden.js';
+import { gardens, outerGardens, plantEdges, ricePlots } from './garden.js';
 import { ground, lights, sky } from './terrain.js';
 import { meshes, seedForLayer, flush, textureErrors, textureLoads, sin } from './kit.js';
 import { colliders, foundations, groundY, height, blockedSamples, solid, westZ } from './geo';
@@ -88,7 +88,9 @@ export async function createWorld(
   foundations();
   const clouds = sky(scene),
     light = lights(scene, renderer, true);
-  ground();
+  ground(scene);
+  seedForLayer(10876);
+  ricePlots();
   flush(scene);
   await next('Menempatkan bangunan dan penghalang…');
   seedForLayer(126483);
@@ -106,6 +108,9 @@ export async function createWorld(
   await next('Menyiapkan kebun dan lampu jalan…');
   outerGardens();
   flush(scene);
+  await next('Merapikan bahu jalan dan rumput…');
+  plantEdges();
+  flush(scene);
   const weather = atmosphere(scene, clouds, light, gpu);
   const mirror = roadMirror(gpu, scene, clouds);
   const skyline = meshes.filter(([, name]) => name === 'far').map(([mesh]) => mesh as T.Mesh);
@@ -117,7 +122,26 @@ export async function createWorld(
     viewRadius = 60,
     lastX = Infinity,
     lastZ = Infinity;
-  let study = false;
+  let study = false,
+    phase = 0,
+    sway = 0;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  function updateLens() {
+    const portrait = camera.aspect <= 1;
+    const fov = study
+      ? portrait
+        ? 73
+        : 65
+      : player.firstPerson
+        ? (portrait ? 81 : 69) + (player.zoom - settings.camera.distance) * 5
+        : portrait
+          ? 64
+          : 55;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+  }
   const viewpoint = settings.reference.junction;
   let azimuth = settings.reference.heading,
     elevation = settings.reference.tilt;
@@ -138,8 +162,8 @@ export async function createWorld(
   function resize() {
     const w = canvas.clientWidth || innerWidth,
       h = canvas.clientHeight || innerHeight;
-    camera.fov = study ? (w > h ? 65 : 73) : w > h ? 55 : 64;
     camera.aspect = w / h;
+    updateLens();
     camera.updateProjectionMatrix();
     const q = settings.quality[quality];
     if ('setMotionBudget' in renderer)
@@ -177,15 +201,18 @@ export async function createWorld(
     lastZ = playerPos.z;
     for (const [obj, name] of detail) {
       const b = obj.geometry.boundingSphere!;
-      const range = ['meadow', 'meadowSoil', 'leaf', 'shadow', 'vehicle', 'cracks'].includes(name)
-        ? viewRadius
-        : gpu
-          ? quality === 'Rendah'
-            ? 98
-            : quality === 'Sedang'
-              ? 122
-              : 146
-          : 91;
+      const range =
+        name === 'verge' || name === 'padi' || name === 'litter'
+          ? Math.min(viewRadius, gpu ? (quality === 'Tinggi' ? 55 : 38) : 24)
+          : ['meadow', 'meadowSoil', 'leaf', 'shadow', 'vehicle', 'cracks'].includes(name)
+            ? viewRadius
+            : gpu
+              ? quality === 'Rendah'
+                ? 98
+                : quality === 'Sedang'
+                  ? 122
+                  : 146
+              : 91;
       obj.visible = Math.hypot(b.center.x - playerPos.x, b.center.z - playerPos.z) < range + b.radius;
     }
   }
@@ -214,6 +241,7 @@ export async function createWorld(
   let elapsed = 0,
     frames = 0;
   function draw(dt: number, t: number) {
+    updateLens();
     const focus = study ? viewpoint : player;
     actor.root.visible = !study;
     if (study) {
@@ -224,6 +252,13 @@ export async function createWorld(
         camera.position.y + Math.tan((elevation * Math.PI) / 180),
         focus.z - Math.cos(yaw),
       );
+    } else if (player.firstPerson) {
+      phase += (Math.min(4.5, player.speed) * dt * Math.PI) / (player.speed > 2.1 ? 1.28 : 0.7);
+      sway += (Math.min(1, player.speed / 1.55) - sway) * (1 - Math.exp(-16 * dt));
+      const eye = player.eyePose(phase, reduced.matches || sway < 0.01 ? 0 : sway);
+      camera.position.set(eye.x, eye.y, eye.z);
+      camera.lookAt(eye.tx, eye.ty, eye.tz);
+      actor.update(player, dt, true);
     } else {
       const pose = player.camera(dt);
       camera.position.set(pose.x, pose.y, pose.z);
@@ -304,7 +339,7 @@ export async function createWorld(
       scene.add(actor.root);
       stream?.dispose();
       scene.traverse((obj) => {
-        if (obj instanceof T.Mesh) {
+        if (obj instanceof T.Mesh || obj instanceof T.LineSegments) {
           obj.geometry.dispose();
           obj.material.map?.dispose();
           obj.material.normalMap?.dispose();
