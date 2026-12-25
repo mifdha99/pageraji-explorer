@@ -1,4 +1,4 @@
-import { mainX, westZ, obstacle, shadeVolume, roadDistance, dist } from './geo';
+import { mainX, westZ, segments, obstacle, shadeVolume, roadDistance, dist } from './geo';
 import { root, Plot, rnd, sample, cos, sin, pi, tau, shade } from './kit.js';
 // Each cluster uses a different part of one alpha atlas. Planes stay fixed in
 // world space. Folded wings and staggered depth prevent rotation with the camera.
@@ -75,8 +75,8 @@ function tree(x, z, h, detail = true) {
     [1.15, 1.24, 1.19],
   ]);
   root.rod([x, -0.05, z], [X, Y, Z], r, r * 0.64, [0.8, 0.747, 0.71], 7, 'palm', Y / 2.6);
+  root.block(x, z, r * 1.87, r * 1.87, Y);
   if (detail) {
-    root.block(x, z, r * 1.87, r * 1.87, Y);
     root.ao(x, z, 4.5, 4.5);
     if (dist(x, z) < 32)
       for (let j = 0; j < 5; j++) {
@@ -260,7 +260,7 @@ export function gardens() {
   for (let i = 0; i < 82; i++) {
     const a = i * 2.4,
       r = rnd(113, 144);
-    tree(sin(a) * r, cos(a) * r, rnd(10, 19), false);
+    if (ok(sin(a) * r, cos(a) * r, 1.4)) tree(sin(a) * r, cos(a) * r, rnd(10, 19), false);
   }
   for (const m of [false, true])
     for (let k = -107; k < (m ? 109 : -16); k += 1.56)
@@ -328,6 +328,57 @@ export function gardens() {
       const z = westZ(x) + side * 3.12;
       sprig(x, 0, z, 6.81, 6.62, pi / 2 + 0.22 * side, 0.4, 0, [0.7, 0.82, 0.73], 0);
       sprig(x, 0, z, 4.75, 3.81, pi / 2 - 0.27 * side, 0.15, 3, [0.78, 0.8, 0.73], 0);
+    }
+  }
+}
+// Crossed, world-space leaf clusters plus solid trunks. Keep roads clear.
+export function outerGardens() {
+  function canopy(x, z, h) {
+    const r = 0.017 * h,
+      a = rnd(0, pi),
+      palm = rnd() > 0.78;
+    const b = h * (palm ? 0.54 : 0.34),
+      w = h * (palm ? 0.68 : 0.85);
+    root.rod([x, 0, z], [x, b + 0.18 * h, z], r, r * 0.62, [0.79, 0.73, 0.65], 5, 'palm', h / 4);
+    root.block(x, z, r * 1.9, r * 1.9, b + 0.12 * h);
+    const cell = palm ? 0 : sample([1, 3]);
+    const tint = shade([0.61, 0.64, 0.57], rnd(0.88, 1.27));
+    for (let j = 0; j < 3; j++)
+      sprig(x, b - h * 0.08, z, w, h - b, a + (j * pi) / 3, rnd(-0.46, 0.46), cell, tint, 0, 'fronds');
+    if (!palm) sprig(x, b - h * 0.16, z, w * 0.77, h * 0.53, a + pi * 0.57, 0.47, 0, [0.74, 0.81, 0.74]);
+  }
+  function clear(x, z) {
+    return dist(x, z) > 114 && dist(x, z) < 563 && !obstacle(x, z, 1.45) && roadDistance(x, z) > 1.5;
+  }
+  for (let j = 0; j < 2600; j++) {
+    const x = rnd(-555, 555),
+      z = rnd(-555, 555);
+    if (!clear(x, z)) continue;
+    canopy(x, z, rnd(5.8, 14.7));
+    if (j % 4 === 0 && clear(x + 4, z + 3)) canopy(x + 4, z + 3, rnd(6, 12));
+  }
+  for (const { x, z, len, dx, dz, half } of segments) {
+    for (let s = 0.32; s < len; s += rnd(0.65, 1.63)) {
+      const X = x + (dx * s) / len,
+        Z = z + (dz * s) / len;
+      if (dist(X, Z) < 106 || dist(X, Z) > 536) continue;
+      for (const dir of [-1, 1]) {
+        const line = (u) => [X - (dz * u * dir) / len, Z + (dx * u * dir) / len];
+        const [u, v] = line(half + rnd(0.23, 1.57));
+        if (roadDistance(u, v) < 0.15 || obstacle(u, v, 0.13)) continue;
+        const angle = rnd(0, pi);
+        sprig(u, -0.01, v, rnd(0.58, 1.56), rnd(0.15, 0.65), angle, 0.18, 2, [0.6, 0.68, 0.54], 0, 'meadow');
+        const [a, b] = line(half + rnd(2.2, 5.67));
+        if (!clear(a, b)) continue;
+        const q = rnd();
+        if (q < 0.066) canopy(a, b, rnd(6.7, 13.5));
+        else if (q < 0.087) banana(a, b, rnd(3.5, 4.8));
+        else if (q < 0.36) {
+          const h = rnd(0.77, 1.84);
+          for (let i = 0; i < 2; i++)
+            sprig(a, 0, b, h * 1.68, h, angle + pi * 0.5 * i, 0.05, 3, [0.85, 1, 0.87]);
+        }
+      }
     }
   }
 }

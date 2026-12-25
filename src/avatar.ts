@@ -67,6 +67,19 @@ export async function avatar() {
     }));
     const v = new T.Vector3();
     let previous = -1;
+    let sx = 0.84,
+      sz = 0.4;
+    function shadows(direction: T.Vector3, intensity: number) {
+      silhouette.material.opacity = 0.38 * intensity;
+      const x = direction.x / Math.max(0.85, direction.y),
+        z = direction.z / Math.max(0.85, direction.y);
+      if (x === sx && z === sz) return;
+      sx = x;
+      sz = z;
+      silhouette.position.set(-0.88 * x, 0.019 - 0.88 * (x * slope.x + z * slope.z), -0.88 * z);
+      previous = -1;
+      project();
+    }
     function project() {
       if (current < 0.02 && previous >= 0 && previous < 0.02) return;
       previous = current;
@@ -81,8 +94,8 @@ export async function avatar() {
         nodes.forEach((n, i) => {
           v.setFromMatrixPosition(n.matrixWorld).sub(root.position);
           const extra = n.name === 'Head' ? 0.155 : 0;
-          const x = 92 + 40 * (v.x - 0.844 * (v.y + extra)),
-            y = 78 + 40 * (v.z - 0.4 * (v.y + extra));
+          const x = 64 + 40 * (v.x - sx * (v.y + extra - 0.88)),
+            y = 64 + 40 * (v.z - sz * (v.y + extra - 0.88));
           if (i) pen.lineTo(x, y);
           else {
             pen.moveTo(x, y);
@@ -113,6 +126,7 @@ export async function avatar() {
     return {
       root,
       update,
+      shadows,
       dispose() {
         mixer.stopAllAction();
         mixer.uncacheRoot(model);

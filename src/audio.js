@@ -1,4 +1,7 @@
 // Audio starts only after explicitly tapping the loudspeaker.
+let rainGain,
+  windGain,
+  quiet = false;
 let ac,
   gain,
   noise,
@@ -27,9 +30,12 @@ export async function toggleAudio() {
     noise = ac.createBuffer(1, 3 * ac.sampleRate, ac.sampleRate);
     const a = noise.getChannelData(0);
     for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-    const bg = ac.createGain();
-    bg.gain.value = 0.052;
-    hiss('lowpass', 740, bg);
+    windGain = ac.createGain();
+    windGain.gain.value = 0.042;
+    hiss('lowpass', 635, windGain);
+    rainGain = ac.createGain();
+    rainGain.gain.value = 0;
+    hiss('bandpass', 2350, rainGain);
   }
   active = !active;
   if (active) {
@@ -61,7 +67,7 @@ export function soundStep(travel) {
       vol.disconnect();
     };
   }
-  if (t > lastBird) {
+  if (!quiet && t > lastBird) {
     lastBird = t + 2.7 + Math.random() * 6;
     const pitch = 1950 + 1400 * Math.random();
     for (let i = 0; i < 3; i++) {
@@ -79,5 +85,26 @@ export function soundStep(travel) {
       tone.start(ts);
       tone.stop(ts + 0.14);
     }
+  }
+}
+export function weatherAudio(c, thunder = false) {
+  if (!active || !ac) return;
+  const t = ac.currentTime;
+  quiet = c.night > 0.3 || c.rain > 0.28;
+  const rain = c.rain * 0.225,
+    wind = 0.025 + c.wind * 0.105;
+  if (Math.abs(rainGain.gain.value - rain) > 0.002) rainGain.gain.setTargetAtTime(rain, t, 0.13);
+  if (Math.abs(windGain.gain.value - wind) > 0.002) windGain.gain.setTargetAtTime(wind, t, 0.2);
+  if (thunder) {
+    const vol = ac.createGain();
+    vol.gain.setValueAtTime(0.0001, t);
+    vol.gain.exponentialRampToValueAtTime(0.93, t + 0.38);
+    vol.gain.exponentialRampToValueAtTime(0.0001, t + 3.75);
+    const src = hiss('lowpass', 155, vol);
+    src.stop(t + 4);
+    src.onended = () => {
+      src.disconnect();
+      vol.disconnect();
+    };
   }
 }

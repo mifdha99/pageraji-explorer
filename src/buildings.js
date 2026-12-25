@@ -1,10 +1,10 @@
-import { mainX, westZ, homes, schools, corner, dist } from './geo';
-import { root, Plot, sample, rnd, pi, cos, sin, shade, label, wall, panel } from './kit.js';
+import { mainX, westZ, originalCount, homes, schools, corner, dist } from './geo';
+import { root, Plot, sample, rnd, pi, cos, sin, shade, label, wall, panel, lamplight } from './kit.js';
 
 const ivory = '#c7bca8',
   wood = '#78412b';
 const colors = ['#f0daaf', '#eedebf', '#c7d8bf', '#f8e4b4', '#eceacb', '#a0cdbd', '#ffd692', '#c5e2e3'];
-function roof(p, y, w, d, rise, paint) {
+function roof(p, y, w, d, rise, paint, simple = false) {
   const W = w / 2 + 0.55,
     D = d / 2 + 0.56;
   const A = [-W, y, D],
@@ -42,6 +42,10 @@ function roof(p, y, w, d, rise, paint) {
     [v, 0],
     [v / 2, side],
   ]);
+  if (simple) {
+    p.box(0, y - 0.095, 0, W * 2, 0.2, D * 2, ivory);
+    return;
+  }
   for (const [a, b] of [
     [A, L],
     [B, R],
@@ -222,8 +226,41 @@ function fence() {
   sp.block(0, 0, 2.71, 0.15, 3.18);
   sp.plane(0, 2.42, 0, 2.76, 1.34, '#fff8e8', 'tk');
 }
+// Reuse the same materials on the outer blocks, with fewer pieces per facade.
+export function outerHomes() {
+  for (const { x, z, w, d, yaw, id } of homes.slice(originalCount)) {
+    const p = new Plot(x, z, yaw),
+      base = rnd(0.16, 0.5),
+      h = base + rnd(2.95, 3.62);
+    const f = d / 2,
+      porch = Math.min(d * 0.23, 1.38),
+      face = f - porch;
+    const tint = shade(sample(colors), 1.04);
+    p.box(0, base / 2, 0, w + 0.19, base, d + 0.2, '#9d9380');
+    p.ao(0, 0, w * 1.52, d * 1.5);
+    wall(p, 0, base, face, w, h - base, false, shade(tint, 0.74));
+    wall(p.at(0, 0, pi), 0, base, f, w, h - base, false, tint);
+    panel(p, 0, base, face + 0.023, Math.min(1.55, w * 0.45), 2.36, 0);
+    for (const s of [-1, 1]) {
+      const side = p.at((s * w) / 2, -porch / 2, (s * pi) / 2);
+      wall(side, 0, base, 0, d - porch, h - base, false, tint);
+      if (d > 4.5) panel(side, 0, base + 0.71, 0.026, 1.48, 1.49, 1);
+      if (w > 5.5) panel(p, s * w * 0.304, base + 0.71, face + 0.027, Math.min(1.85, w * 0.236), 1.49, 1);
+      p.box(s * (w / 2 - 0.21), h / 2, f - 0.14, 0.19, h, 0.19, id % 3 === 0 ? '#8e7250' : '#e8ddc2');
+    }
+    roof(
+      p,
+      h,
+      w,
+      d,
+      Math.min(3.18, Math.min(w, d) * rnd(0.21, 0.35)),
+      sample(['#d2c1af', '#d1a897', '#b09188', '#cd9780']),
+      true,
+    );
+  }
+}
 export function buildings() {
-  homes.forEach(house);
+  homes.slice(0, originalCount).forEach(house);
   fence();
   junction();
 }
@@ -243,10 +280,13 @@ export function utilities() {
         const c = n === 3 ? '#eae2ca' : n % 2 ? '#41454a' : '#d4513e';
         p.rod([0, 0.31 * n, 0], [0, 0.31 * n + 0.305, 0], 0.153, 0.154, c, 8);
       }
-      if (i % 2 === 1) {
-        p.rod([0, 5.8, 0], [1.67, 6.3, 0], 0.037, 0.037, '#504d44');
-        p.bulb(1.8, 6.276, 0, 0.38, 0.11, 0.19, '#464645');
-        p.bulb(1.852, 6.201, 0, 0.259, 0.069, 0.148, '#fff6e1');
+      const lane = list === sequences[1];
+      if (i % 2 === 1 || lane) {
+        const arm = lane ? p.at(0, 0, Math.PI * 0.5) : p;
+        const baseY = lane ? 4.63 : 5.8;
+        arm.rod([0, baseY, 0], [1.67, baseY + 0.5, 0], 0.037, 0.037, '#504d44');
+        arm.bulb(1.8, baseY + 0.476, 0, 0.38, 0.11, 0.19, '#464645');
+        lamplight(arm, 1.852, 0, baseY + 0.401);
       }
       if (!i) return;
       for (let k = 0; k < 4; k++) {

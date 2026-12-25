@@ -2,7 +2,9 @@ import { Explorer } from './controller';
 import { get, inputs } from './input';
 import { currentRoad, fromMeters, radius } from './geo';
 import { settings, type Quality } from './config';
-import { radar } from './radar';
+import { radar, places } from './radar';
+import { advance } from './climate';
+import { atmospherePanel } from './panel';
 import { toggleAudio, hush, soundStep } from './audio.js';
 import type { createWorld } from './world';
 const player = new Explorer();
@@ -15,6 +17,10 @@ const load = get('loading'),
   debug = get<HTMLInputElement>('debug');
 const zoom = get<HTMLInputElement>('zoom'),
   drawMap = radar(get<HTMLCanvasElement>('map'));
+const atmosphereDialog = get<HTMLDialogElement>('skyPanel'),
+  travel = get<HTMLDialogElement>('travel');
+const syncAtmosphere = atmospherePanel(),
+  largeMap = radar(get<HTMLCanvasElement>('largeMap'), true);
 const query = matchMedia('(pointer:coarse), (max-width:780px)');
 const saved = () => {
   try {
@@ -58,6 +64,8 @@ function sources() {
   const google = world.credits !== undefined;
   for (const el of document.querySelectorAll('.source')) el.textContent = world.mode;
   get('osm').hidden = google;
+  for (const id of ['skyButton', 'climateMenu', 'mapMenu']) get(id).hidden = google;
+  get<HTMLButtonElement>('locate').disabled = google;
   for (const b of buttons) b.hidden = google;
   get('google').hidden = !google;
   if (google) {
@@ -89,7 +97,8 @@ function hud() {
     ].join('\n');
   }
 }
-const active = () => game && !study && !panel.open && ready && !document.hidden;
+const active = () =>
+  game && !study && !panel.open && !atmosphereDialog.open && !travel.open && ready && !document.hidden;
 function reset() {
   input.clear();
   player.reset();
@@ -113,6 +122,14 @@ function syncQuality() {
   qualityButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === quality)));
 }
 function menu() {
+  if (atmosphereDialog.open) {
+    atmosphereDialog.close();
+    return;
+  }
+  if (travel.open) {
+    travel.close();
+    return;
+  }
   if (study) {
     leaveStudy();
     return;
@@ -233,6 +250,45 @@ for (const btn of qualityButtons)
   };
 get('resume').onclick = () => panel.close();
 get('menu').onclick = menu;
+function openTool(dialog: HTMLDialogElement) {
+  if (!ready || world?.credits !== undefined) return;
+  input.clear();
+  if (panel.open) panel.close();
+  if (dialog === travel) largeMap(player, false);
+  syncAtmosphere();
+  dialog.showModal();
+  dialog.scrollTop = 0;
+  document.body.classList.toggle('preview', dialog === atmosphereDialog);
+}
+for (const dialog of [travel, atmosphereDialog]) {
+  dialog.onclose = () => {
+    document.body.classList.remove('preview');
+    prev = benchStart = performance.now();
+    frameCount = 0;
+    hud();
+  };
+  dialog.onclick = (e) => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+      dialog.close();
+  };
+}
+get('skyButton').onclick = get('climateMenu').onclick = () => openTool(atmosphereDialog);
+get('mapMenu').onclick = get('locate').onclick = () => {
+  if (game) openTool(travel);
+};
+places.forEach((place, i) => {
+  const el = document.createElement('button');
+  el.innerHTML = '<b>' + (i + 1) + '</b>' + place.label;
+  el.onclick = () => {
+    const ok = player.relocate(place);
+    travel.close();
+    hud();
+    notice(ok ? place.label : 'Jalur ini belum aman. Pilih titik lain.', 1650);
+  };
+  get('places').appendChild(el);
+});
 get('reset').onclick = reset;
 get('data').onclick = () => {
   menu();
@@ -284,9 +340,14 @@ function fail(s: string) {
 }
 function loop(now: number) {
   if (disposed || !world) return;
-  const dt = Math.min(0.18, Math.max(0.0001, (now - prev) / 1000));
+  const rawDt = (now - prev) / 1000;
+  const dt = Math.min(0.18, Math.max(0.0001, rawDt));
   prev = now;
-  if (!document.hidden && !photo && (!panel.open || !game)) {
+  if (!document.hidden && !photo && !travel.open && (!panel.open || !game)) {
+    if (!study) {
+      advance(Math.min(1, Math.max(0, rawDt)), Date.now());
+      syncAtmosphere();
+    }
     if (active()) soundStep(player.step(dt, input.read(dt)));
     elapsed += dt;
     if (!world.draw(dt, elapsed)) {
@@ -333,6 +394,7 @@ async function start() {
     ready = true;
     load.hidden = true;
     play.disabled = false;
+    get<HTMLButtonElement>('skyButton').disabled = false;
     for (const btn of buttons) btn.disabled = world.credits !== undefined;
     prev = benchStart = performance.now();
     frameId = requestAnimationFrame(loop);

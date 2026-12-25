@@ -1,4 +1,5 @@
 import area from './area.json';
+import outer from './outer.json';
 import gradient from './gradient.json';
 import { settings } from './config';
 
@@ -12,12 +13,66 @@ export const toMeters = (lat: number, lon: number) => [
   (lon - center[1]) * area.east,
   (center[0] - lat) * area.north,
 ];
-const street = area.main,
+export const originalCount = area.houses.length;
+const street = outer.main,
   west = area.west;
 export const roads = [
   { path: street, width: settings.roads.main, name: 'Jl. Gedong Papak' },
   { path: west, width: settings.roads.west, name: 'Gang barat' },
+  // One shared OSM vertex falls on building 850987561. Limit the inferred
+  // playable offset to the immediate surroundings. Preserve unmodified input in outer.json.
+  ...outer.others.map(({ id, path }) => ({
+    path:
+      id === '791331063'
+        ? [path[0], [196, -282.33], [211, -279.2], [229, -278.45], [243, -279.85], ...path.slice(2)]
+        : path,
+    width: id === '626809220' ? 4.5 : id === '788812818' ? 2.75 : 3.4,
+    name: 'Jalan lingkungan',
+  })),
 ];
+export const segments = roads.flatMap((road, idx) =>
+  road.path.slice(1).map(([u, v], i) => {
+    const [x, z] = road.path[i],
+      dx = u - x,
+      dz = v - z,
+      len = dist(dx, dz);
+    return { x, z, dx, dz, len, inv: 1 / (len * len), idx, half: road.width / 2 };
+  }),
+);
+export function nearestRoad(x: number, z: number) {
+  let gap = Infinity,
+    idx = -1,
+    u = 0,
+    v = 0;
+  for (const s of segments) {
+    const t = clamp(((x - s.x) * s.dx + (z - s.z) * s.dz) * s.inv, 0, 1);
+    const X = s.x + s.dx * t,
+      Z = s.z + s.dz * t;
+    const d = (X - x) ** 2 + (Z - z) ** 2;
+    if (d >= (gap + s.half) ** 2 && gap + s.half >= 0) continue;
+    const test = Math.sqrt(d) - s.half;
+    if (test < gap) {
+      gap = test;
+      idx = s.idx;
+      u = X;
+      v = Z;
+    }
+  }
+  return { gap, idx, u, v };
+}
+export function blockedSamples(step = 0.25) {
+  let count = 0,
+    blocked = 0;
+  for (const s of segments)
+    for (let d = 0; d <= s.len; d += step) {
+      const x = s.x + (s.dx * d) / s.len,
+        z = s.z + (s.dz * d) / s.len;
+      if (dist(x, z) > radius) continue;
+      count++;
+      if (obstacle(x, z)) blocked++;
+    }
+  return { count, blocked };
+}
 export const mainX = (z: number) => {
   const i =
     z >= street.at(-1)![1]
@@ -33,16 +88,17 @@ export const mainX = (z: number) => {
 export const westZ = (x: number) =>
   lerp(west[0][1], west[1][1], (x - west[0][0]) / (west[1][0] - west[0][0]));
 export function roadDistance(x: number, z: number) {
-  return Math.min(
-    Math.abs(x - mainX(z)) - roads[0].width / 2,
-    dist(Math.max(x - west[1][0], 0), z - westZ(x)) - roads[1].width / 2,
+  return nearestRoad(x, z).gap;
+}
+export function groundY(x: number, z: number) {
+  const { gap, idx } = nearestRoad(x, z);
+  return (
+    height(x, z) + (gap < 0.06 ? (idx === 0 ? 0.042 : idx === 1 ? 0.039 : 0.035) : gap < 0.76 ? 0.016 : 0)
   );
 }
-export const groundY = (x: number, z: number) =>
-  height(x, z) + (roadDistance(x, z) <= 0.08 ? 0.035 : roadDistance(x, z) < 0.8 ? 0.016 : x > 49 ? 0.025 : 0);
 export function currentRoad(x: number, z: number) {
-  if (roadDistance(x, z) > 1.8) return 'Sekitar Pageraji';
-  return x < 7 && Math.abs(z - westZ(x)) < Math.abs(x - mainX(z)) ? roads[1].name : roads[0].name;
+  const { gap, idx } = nearestRoad(x, z);
+  return gap > 1.8 ? 'Sekitar Pageraji' : roads[idx].name;
 }
 export function constrain(x: number, z: number): [number, number] {
   const n = dist(x, z);
@@ -50,12 +106,23 @@ export function constrain(x: number, z: number): [number, number] {
 }
 // Fit a minimum-area rectangle to each OSM polygon. Only the facade choice
 // (one of its four sides) is inferred from the direction to the nearer road.
-export const homes = area.houses.map((points, id) => {
+export const homes = [...area.houses, ...outer.houses].map((points, id) => {
   const mx = points.reduce((a, p) => a + p[0], 0) / points.length,
     mz = points.reduce((a, p) => a + p[1], 0) / points.length;
   const onWest = mx < 7 && Math.abs(mz - westZ(mx)) < Math.abs(mx - mainX(mz));
+  const { u, v } = nearestRoad(mx, mz);
   const target =
-    id === 28 ? 0 : onWest ? (mz < westZ(mx) ? 0 : Math.PI) : mx > mainX(mz) ? -Math.PI / 2 : Math.PI / 2;
+    id >= originalCount
+      ? Math.atan2(u - mx, v - mz)
+      : id === 28
+        ? 0
+        : onWest
+          ? mz < westZ(mx)
+            ? 0
+            : Math.PI
+          : mx > mainX(mz)
+            ? -Math.PI / 2
+            : Math.PI / 2;
   const rects = points.map(([px, pz], i) => {
     const [nx, nz] = points[(i + 1) % points.length];
     const line = Math.atan2(pz - nz, nx - px),
@@ -74,7 +141,7 @@ export const homes = area.houses.map((points, id) => {
       yaw,
       id,
       points,
-      osm: area.wayIds[id],
+      osm: area.wayIds[id] ?? outer.wayIds[id - originalCount],
     };
   });
   return rects.sort((a, b) => a.w * a.d - b.w * b.d)[0];
@@ -91,11 +158,27 @@ export const colliders: {
   top: number;
   r: number;
 }[] = [];
+const cells = new Map<number, typeof colliders>();
+const cell = (a: number) => Math.floor(a / 20);
+const cellKey = (x: number, z: number) => x * 4096 + z;
 export function solid(x: number, z: number, w: number, d: number, yaw = 0, top = 4) {
-  colliders.push({ x, z, w: w / 2, d: d / 2, c: Math.cos(yaw), s: Math.sin(yaw), top, r: dist(w, d) / 2 });
+  if (!colliders.length) cells.clear();
+  const obj = { x, z, w: w / 2, d: d / 2, c: Math.cos(yaw), s: Math.sin(yaw), top, r: dist(w, d) / 2 };
+  colliders.push(obj);
+  // Include the maximum normal walker / camera margin in each cell.
+  const reach = obj.r + 4;
+  for (let i = cell(x - reach); i <= cell(x + reach); i++)
+    for (let j = cell(z - reach); j <= cell(z + reach); j++) {
+      const k = cellKey(i, j);
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k)!.push(obj);
+    }
 }
 export function obstacle(x: number, z: number, pad = settings.motion.bodyRadius, h = 0.05) {
-  for (const o of colliders) {
+  if (!colliders.length) return false;
+  const near = pad > 2.7 ? colliders : cells.get(cellKey(cell(x), cell(z)));
+  if (!near) return false;
+  for (const o of near) {
     const dx = x - o.x,
       dz = z - o.z;
     if (Math.abs(dx) > o.r + pad * 1.42 || Math.abs(dz) > o.r + pad * 1.42 || o.top < h) continue;

@@ -948,3 +948,381 @@ body[data-screen='study'] footer button {
     font-size: 10px;
   }
 }
+/* Keep the preview live and visible while adjusting the sky. */
+#weatherFX {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+body.preview :is(header, #hud, main, .vignette, #performance),
+body.photo #weatherFX {
+  visibility: hidden;
+}
+#skyButton {
+  width: auto;
+  border-radius: 40px;
+  padding: 0 16px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+#skyGlyph {
+  display: flex;
+  color: #ffd289;
+}
+#skyPanel {
+  padding: 21px 23px 18px;
+  width: min(380px, 94vw);
+  margin: auto var(--left) auto auto;
+  background: linear-gradient(150deg, #162c2bf7, #0a1c1bfa);
+  box-shadow: 0 12px 55px #07191a55;
+  max-height: 93dvh;
+}
+#skyPanel::backdrop {
+  backdrop-filter: none;
+  background: none;
+}
+#skyPanel h2,
+#travel h2 {
+  font-size: 24px;
+  margin: 6px 0 10px;
+  letter-spacing: -0.9px;
+}
+#skyPanel .row {
+  margin: 11px 0 5px;
+  font-size: 13px;
+}
+#skyPanel output,
+#skyLabel {
+  color: #ffc287;
+  font-weight: 700;
+  font-size: 12px;
+}
+#skyPanel #hour {
+  font-size: 21px;
+  letter-spacing: -0.7px;
+  font-variant-numeric: tabular-nums;
+}
+#skyPanel input {
+  height: 23px;
+}
+#skyPanel select {
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  max-width: 70%;
+  padding: 7px 9px;
+  background: #253f3b;
+  border-radius: 8px;
+  border: 1px solid #ffffff30;
+  cursor: pointer;
+}
+#minute {
+  appearance: none;
+  border-radius: 15px;
+  background: linear-gradient(
+    90deg,
+    #102945,
+    #5d6991 16%,
+    #ffa26c 26%,
+    #90d7ef 40%,
+    #a4e3fa 57%,
+    #fcab60 70%,
+    #744955 78%,
+    #0e2642
+  );
+  box-shadow: inset 0 0 0 1px #ffffff28;
+}
+#minute::-webkit-slider-thumb {
+  appearance: none;
+  border: 3px solid white;
+  background: #213d38;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #081a1e77;
+}
+.choices {
+  display: grid;
+  gap: 5px;
+}
+#times {
+  grid-template-columns: repeat(6, 1fr);
+  margin: 6px 0;
+}
+.choices button,
+.linkRow {
+  font-weight: 650;
+  font-size: 11px;
+  line-height: 1.23;
+  border: 1px solid #ffffff24;
+  background: #ffffff09;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 0;
+}
+.choices button[aria-pressed='true'] {
+  color: #182820;
+  background: #ffd1a0;
+  border-color: transparent;
+}
+.choices button:where(:hover):not([aria-pressed='true']),
+.linkRow:hover {
+  background: #ffffff1f;
+}
+#skies {
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 8px;
+}
+#skies button {
+  flex-direction: column;
+  font-size: 11.5px;
+  min-height: 57px;
+  gap: 5px;
+}
+#skies svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.65;
+}
+#skies button:nth-child(-n + 3):not([aria-pressed='true']) svg,
+#skies button:nth-child(11):not([aria-pressed='true']) svg {
+  color: #ffc887;
+}
+#skies button:nth-child(n + 7):not([aria-pressed='true']):not(:nth-child(11)) svg {
+  color: #a8deff;
+}
+#custom summary {
+  font-size: 13px;
+  padding: 5px 0;
+  margin: 7px 0;
+}
+#custom .row {
+  margin: 5px 0;
+}
+.actionRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: sticky;
+  bottom: -18px;
+  background: #102421;
+  padding: 9px 0;
+}
+#defaultSky {
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 90px;
+}
+#doneSky {
+  margin: 0;
+  height: 44px;
+  padding: 0 17px;
+  gap: 16px;
+}
+.linkRow {
+  width: 100%;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 10px 13px;
+  margin-top: 8px;
+  color: #ffcf9f;
+}
+.linkRow svg {
+  width: 18px;
+}
+.radar {
+  pointer-events: auto;
+}
+.radar span {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  background: #fdfbea;
+  color: #0e2523;
+  font-size: 17px;
+  line-height: 27px;
+}
+#mapWrapper {
+  position: relative;
+  width: min(100%, 39dvh);
+  margin: 12px auto;
+}
+#mapWrapper b {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 12px;
+}
+#largeMap {
+  border-radius: 50%;
+  width: 100%;
+  display: block;
+}
+#places {
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+#places button {
+  justify-content: flex-start;
+  padding: 8px;
+  font-size: 12px;
+  gap: 8px;
+}
+#places b {
+  background: #ffd09a;
+  color: #102421;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  line-height: 23px;
+}
+#travel .guide {
+  margin: 14px 0 5px;
+}
+.mapCredit {
+  font-size: 10px;
+  color: #b7c8c8;
+}
+@media (max-width: 720px) {
+  #skyButton {
+    width: 42px;
+    padding: 0;
+  }
+  #quickHour {
+    display: none;
+  }
+  .radar span {
+    width: 22px;
+    height: 22px;
+    font-size: 15px;
+    line-height: 22px;
+  }
+  #dial {
+    left: 4vw;
+  }
+  .location {
+    max-width: 30vw;
+  }
+  .location small {
+    white-space: nowrap;
+    overflow: hidden;
+    max-width: 21vw;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 420px) {
+  header nav {
+    gap: 4px;
+  }
+  .location {
+    padding: 9px 8px;
+  }
+  .location svg {
+    display: none;
+  }
+  .location small {
+    max-width: 24vw;
+  }
+  .brand {
+    font-size: 17px;
+  }
+}
+@media (max-width: 374px) {
+  header nav .round,
+  #skyButton {
+    width: 38px;
+    height: 38px;
+  }
+  .location small {
+    max-width: 21vw;
+  }
+  header nav {
+    gap: 3px;
+  }
+  .brand span {
+    display: none;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  #skyPanel {
+    margin: auto auto max(8px, env(safe-area-inset-bottom));
+    padding: 15px 16px 12px;
+    border-radius: 22px;
+    max-height: 72dvh;
+  }
+  #skyPanel h2 {
+    font-size: 21px;
+    margin: 0;
+  }
+  #skyPanel .overline {
+    display: none;
+  }
+  #skyPanel .row {
+    margin-top: 7px;
+  }
+  #times button {
+    font-size: 10.5px;
+    padding: 10px 0;
+  }
+  #skies button {
+    font-size: 11px;
+    min-height: 47px;
+    gap: 3px;
+    padding: 5px 0;
+  }
+  #skies svg {
+    width: 18px;
+    height: 18px;
+  }
+  .actionRow {
+    bottom: -12px;
+    padding: 4px 0;
+  }
+  #doneSky {
+    height: 41px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #skyPanel {
+    margin: auto 1.7vw auto auto;
+    max-height: 95dvh;
+    padding: 15px 18px;
+    width: min(350px, 55vw);
+  }
+  #skies button {
+    min-height: 43px;
+    padding: 4px 0;
+    font-size: 11px;
+  }
+  #skies svg {
+    width: 18px;
+    height: 18px;
+  }
+  #skyPanel h2 {
+    font-size: 19px;
+  }
+  #skyPanel .overline {
+    display: none;
+  }
+  #skyPanel .row {
+    margin: 6px 0;
+  }
+  .actionRow {
+    bottom: -16px;
+    padding: 4px 0;
+  }
+  #doneSky {
+    height: 36px;
+  }
+}

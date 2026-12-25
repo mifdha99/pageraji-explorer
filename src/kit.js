@@ -1,6 +1,9 @@
 import * as T from 'three';
 import { height, solid } from './geo';
 let seed = 71979;
+export function seedForLayer(n) {
+  seed = n;
+}
 export function rnd(a = 0, b = 1) {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return a + ((b - a) * seed) / 4294967296;
@@ -43,7 +46,7 @@ export function imageMap(name) {
   m.wrapS = m.wrapT = T.RepeatWrapping;
   return m;
 }
-const mats = {};
+export const mats = {};
 export function material(key, options = {}, basic = false) {
   const P = basic ? T.MeshBasicMaterial : T.MeshLambertMaterial;
   return (mats[key] = new P({ side: T.DoubleSide, vertexColors: true, ...options }));
@@ -75,7 +78,7 @@ export function panel(p, x, y, z, w, h, cell, color = '#fff') {
     [x + w / 2, y + h, z],
     [x - w / 2, y + h, z],
     color,
-    'teras',
+    cell === 1 ? 'windows' : 'teras',
     null,
     [
       [u0, v0],
@@ -107,7 +110,134 @@ export function wall(p, x, y, z, w, h, stone = false, tint = [1.14, 1.12, 1.1]) 
 material('leaf');
 material('vehicle');
 material('grass', { map: imageMap('grass_ground') });
-material('asphalt', { map: imageMap('aerial_asphalt_01') });
+material('windows', { map: mats.teras.map, emissiveMap: mats.teras.map });
+material('bulbs', {}, true);
+material(
+  'pools',
+  {
+    map: canvasMap(96, 96, (ctx, w, h) => {
+      const g = ctx.createRadialGradient(48, 48, 1, 48, 48, 48);
+      g.addColorStop(0, 'rgba(255,191,110,.73)');
+      g.addColorStop(0.44, 'rgba(255,159,76,.36)');
+      g.addColorStop(1, 'rgba(254,171,78,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }),
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    opacity: 0,
+  },
+  true,
+);
+const grooves = imageMap('worn_asphalt_nor_gl'),
+  rough = imageMap('worn_asphalt_rough');
+grooves.colorSpace = rough.colorSpace = T.NoColorSpace;
+export const surface = {
+  sheet: { value: null },
+  mirrorProjection: { value: new T.Matrix4() },
+  reflection: { value: 0 },
+  water: { value: 0 },
+  haze: { value: new T.Color() },
+  aggregate: { value: imageMap('worn_asphalt') },
+};
+const paving = (mats.asphalt = new T.MeshStandardMaterial({
+  map: imageMap('aerial_asphalt_01'),
+  normalMap: grooves,
+  normalScale: new T.Vector2(0.52, 0.52),
+  roughnessMap: rough,
+  roughness: 1,
+  vertexColors: true,
+  side: T.DoubleSide,
+}));
+paving.map.anisotropy = 8;
+paving.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, surface);
+  shader.vertexShader =
+    'varying vec4 mirrorCoord; uniform mat4 mirrorProjection;\n' +
+    shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `
+ #include <project_vertex>
+ mirrorCoord=mirrorProjection*modelMatrix*vec4(transformed,1.);
+ `,
+    );
+  shader.fragmentShader =
+    `
+ varying vec4 mirrorCoord;
+ uniform sampler2D sheet;
+ uniform float reflection;
+ uniform sampler2D aggregate;
+ uniform float water;
+ uniform vec3 haze;
+ float grit(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
+ float patchAt(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(grit(i),grit(i+vec2(1,0)),f.x),mix(grit(i+vec2(0,1)),grit(i+1.),f.x),f.y);
+ }
+ ` +
+    shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
+ #include <map_fragment>
+ vec2 p=vMapUv;
+ vec3 worn=texture2D(aggregate,p*1.73+vec2(.37,.05)).rgb;
+ float stone=dot(worn, vec3(.24,.66,.10));
+ float noiseField=patchAt(p*vec2(4.,1.8))*.6+patchAt(p*vec2(11.,6.))*.26+patchAt(p*58.)*.14;
+ float puddle=water*smoothstep(.435,.64,noiseField-.092*stone);
+ float tone=dot(diffuseColor.rgb, vec3(.22,.68,.10));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tone*.99,tone,tone*.99),.64);
+ diffuseColor.rgb*=clamp(.60+stone*4.4+noiseField*.34,.59,1.62)*(1.-water*.28-puddle*.23);
+ `,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `
+ #include <roughnessmap_fragment>
+ roughnessFactor=mix(roughnessFactor,.105,puddle);
+ `,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `
+ #include <normal_fragment_maps>
+ normal=normalize(mix(normal,nonPerturbedNormal,puddle*.90));
+ `,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+ float fres=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+ if(water>.01){
+   vec3 reflected=haze*.67;
+   if(reflection>.0 && mirrorCoord.w>.01){
+     vec2 uv=mirrorCoord.xy/mirrorCoord.w*.5+.5;
+     float horizon=smoothstep(.0,.055,min(min(uv.x,uv.y),1.-max(uv.x,uv.y)));
+     vec2 wave=(normal.xy-nonPerturbedNormal.xy)*.043+vec2(stone-.05,noiseField-.5)*vec2(.016,.021);
+     vec3 mirrored=texture2D(sheet,clamp(uv+wave,.002,.998)).rgb;
+     reflected=mix(reflected,mirrored,reflection*horizon);
+   }
+   float amount=(.12+.82*fres)*(.85*puddle+.14*water);
+   outgoingLight=mix(outgoingLight,reflected,amount);
+ }
+ #include <opaque_fragment>
+ `,
+      );
+};
+export function lamplight(p, x, z, y = 5.86) {
+  p.bulb(x, y, z, 0.264, 0.076, 0.145, '#fff7d6', 'bulbs', 0);
+  p.face(
+    [x - 4.9, 0.061, z + 5.4],
+    [x + 4.9, 0.061, z + 5.4],
+    [x + 4.9, 0.061, z - 5.4],
+    [x - 4.9, 0.061, z - 5.4],
+    '#fff',
+    'pools',
+  );
+  lamps.push([...p.xz(x, z), y]);
+}
+export const lamps = [];
 material('gravel', { map: imageMap('brown_mud_dry') });
 material('roof', { map: imageMap('roof_tiles') });
 material('palm', { map: imageMap('palm_tree_bark') });
@@ -150,16 +280,34 @@ export function flush(scene) {
     g.computeVertexNormals();
     g.computeBoundingSphere();
     const m = new T.Mesh(g, mats[b.name]);
-    m.castShadow = !['asphalt', 'gravel', 'shadow', 'grass', 'far', 'meadow'].includes(b.name);
+    m.castShadow = ![
+      'asphalt',
+      'gravel',
+      'shadow',
+      'grass',
+      'far',
+      'meadow',
+      'pools',
+      'bulbs',
+      'cracks',
+    ].includes(b.name);
     m.receiveShadow = true;
     m.name = b.name;
+    m.matrixAutoUpdate = false;
     scene.add(m);
     meshes.push([m, b.name]);
     batches.delete(key);
   }
 }
 function batch(name, x, z) {
-  const sz = ['solid', 'vehicle', 'leaf', 'foliage', 'meadow', 'fronds', 'palm'].includes(name) ? 21 : 73;
+  const sz =
+    name === 'far'
+      ? 999
+      : Math.abs(x) > 125 || Math.abs(z) > 125
+        ? 56
+        : ['solid', 'vehicle', 'leaf', 'foliage', 'meadow', 'fronds', 'palm'].includes(name)
+          ? 21
+          : 73;
   const key = name + Math.floor(x / sz + 0.5) + '_' + Math.floor(z / sz + 0.5);
   if (!batches.has(key)) batches.set(key, { name, v: [], col: [], uv: [], i: [] });
   return batches.get(key);

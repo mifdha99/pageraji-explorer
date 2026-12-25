@@ -1,6 +1,15 @@
-import { radius, homes, roads } from './geo';
+import { settings } from './config';
+import { radius, homes, roads, mainX } from './geo';
 import type { Explorer } from './controller';
-export function radar(canvas: HTMLCanvasElement) {
+export const places = [
+  { label: 'Simpang awal', ...settings.spawn },
+  { label: 'Jalur utara', x: mainX(-248), z: -248, yaw: 0.133 },
+  { label: 'Jalur timur', x: 386.802, z: -124.461, yaw: 0.078 },
+  { label: 'Jalur selatan', x: mainX(485), z: 485, yaw: Math.PI - 0.149 },
+  { label: 'Jalur barat', x: -192.391, z: -20.327, yaw: Math.PI + 0.2 },
+  { label: 'Barat laut', x: -316.401, z: -305.214, yaw: -1.46 },
+];
+export function radar(canvas: HTMLCanvasElement, large = false) {
   const c = canvas.getContext('2d')!,
     W = canvas.width,
     R = radius * 1.138;
@@ -17,7 +26,9 @@ export function radar(canvas: HTMLCanvasElement) {
     b.fill();
   }
   for (const road of roads) {
-    b.lineWidth = road.width + 2;
+    b.lineWidth = road.width + (large ? 2 : 6.4);
+    b.lineJoin = 'round';
+    b.lineCap = 'round';
     b.strokeStyle = '#fcf2d9';
     b.beginPath();
     road.path.forEach(([x, z], j) => (j ? b.lineTo(x, z) : b.moveTo(x, z)));
@@ -33,16 +44,17 @@ export function radar(canvas: HTMLCanvasElement) {
     c.beginPath();
     c.arc(0, 0, radius, 0, Math.PI * 2);
     c.strokeStyle = p.nearEdge ? '#ff9e49' : '#d9eeebbd';
-    c.lineWidth = 2;
-    c.setLineDash([5, 5]);
+    c.lineWidth = large ? 3 : 6;
+    c.setLineDash(large ? [11, 8] : [18, 12]);
     c.stroke();
     c.setLineDash([]);
     c.fillStyle = '#fff';
     c.beginPath();
-    c.arc(0, 0, 3.5, 0, Math.PI * 2);
+    c.arc(0, 0, 11, 0, Math.PI * 2);
     c.fill();
     c.translate(p.x, p.z);
     c.rotate(p.yaw);
+    c.scale(large ? 1.7 : 3.35, large ? 1.7 : 3.35);
     c.fillStyle = '#ffbc596e';
     c.beginPath();
     c.moveTo(0, 0);
@@ -61,5 +73,19 @@ export function radar(canvas: HTMLCanvasElement) {
     c.fillStyle = '#ff782d';
     c.fill();
     c.restore();
+    if (large) {
+      c.font = 'bold 46px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      places.forEach(({ x, z }, i) => {
+        const u = Math.hypot(x - p.x, z - p.z) < 52 ? x + 49 : x;
+        c.fillStyle = '#ffbc76';
+        c.beginPath();
+        c.arc(u, z, 32, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#142824';
+        c.fillText(String(i + 1), u, z + 3);
+      });
+    }
   };
 }

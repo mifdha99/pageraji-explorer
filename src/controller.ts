@@ -58,6 +58,17 @@ export class Explorer {
       recoveries = this.recoveries;
     Object.assign(this, new Explorer(), { active, recoveries });
   }
+  relocate({ x, z, yaw }: { x: number; z: number; yaw: number }) {
+    if (!this.active || dist(x, z) > radius || roadDistance(x, z) > -0.38 || obstacle(x, z, 0.45))
+      return false;
+    this.reset();
+    this.x = x;
+    this.z = z;
+    this.y = groundY(x, z);
+    this.yaw = this.view = this.facing = yaw;
+    this.last = [x, z];
+    return true;
+  }
   private recover() {
     const [x, z] = this.last;
     this.reset();

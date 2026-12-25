@@ -6,15 +6,15 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
-    <title>Pageraji · Simpang 2015 · Langkah 3D</title>
+    <title>Pageraji · 500 m · Langkah 3D</title>
     <meta name="theme-color" content="#101e20" />
     <meta
       name="description"
-      content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 100 meter."
+      content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 500 meter. Atur jam, hujan, matahari dan kabut langsung saat bermain."
     />
     <link rel="icon" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-C9uV-ZFF.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DxYVgus9.css">
+    <script type="module" crossorigin src="./assets/index-Fu_qu4m2.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-k7vD3uYV.css">
   </head>
   <body data-screen="home">
     <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
@@ -57,6 +57,7 @@
       </defs>
     </svg>
     <canvas id="view" aria-label="Lingkungan 3D Pageraji"></canvas>
+    <canvas id="weatherFX" aria-hidden="true"></canvas>
     <div class="vignette"></div>
     <header>
       <div class="brand">
@@ -67,6 +68,9 @@
         <div><b>Pageraji</b><small id="street">Cilongok, Banyumas</small></div>
       </div>
       <nav>
+        <button class="round" id="skyButton" aria-label="Waktu dan cuaca" title="Waktu dan cuaca" disabled>
+          <span id="skyGlyph"></span><span id="quickHour"></span>
+        </button>
         <button class="round" id="audio" title="Suara alam" aria-label="Suara alam" aria-pressed="false">
           <svg><use href="#i-muted" /></svg>
         </button>
@@ -112,10 +116,15 @@
     </main>
     <div class="playing" id="hud">
       <div id="dial">
-        <div class="radar">
+        <button
+          class="radar"
+          id="locate"
+          title="Buka peta dan pindah lokasi"
+          aria-label="Buka peta dan pindah lokasi"
+        >
           <canvas id="map" width="360" height="360" aria-label="Minimap posisi, utara di atas"></canvas
-          ><b>U</b>
-        </div>
+          ><b>U</b><span>⤢</span>
+        </button>
         <div class="range"><span id="meters"></span> / <span class="radius"></span></div>
       </div>
       <div id="edge" hidden>Batas area eksplorasi</div>
@@ -136,6 +145,55 @@
       >
       <span id="google" hidden><strong translate="no">Google Maps</strong> <span id="providers"></span></span>
     </footer>
+    <dialog id="skyPanel" aria-labelledby="skyTitle">
+      <form method="dialog">
+        <button class="round" aria-label="Tutup cuaca">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </form>
+      <p class="overline">PAGERAJI · SIMULASI</p>
+      <h2 id="skyTitle">Waktu &amp; cuaca</h2>
+      <label class="row" for="minute"><span>Jam lokal</span><output id="hour"></output></label>
+      <input type="range" id="minute" min="0" max="1439" step="1" />
+      <div id="times" class="choices"></div>
+      <label class="row" for="cycle"
+        >Siklus waktu
+        <select id="cycle">
+          <option value="0">Jam tetap</option>
+          <option value="-1">Ikuti WIB</option>
+          <option value="10">1 hari dalam 10 menit</option>
+          <option value="30">1 hari dalam 30 menit</option>
+          <option value="60">1 hari dalam 1 jam</option>
+        </select>
+      </label>
+      <h3 class="row">Cuaca <span id="skyLabel"></span></h3>
+      <div id="skies" class="choices"></div>
+      <details id="custom">
+        <summary>Atur intensitas</summary>
+        <div id="intensity"></div>
+      </details>
+      <div class="actionRow">
+        <button id="defaultSky">Atur ulang</button
+        ><button class="primary" id="doneSky">
+          Selesai <svg><use href="#i-arrow" /></svg>
+        </button>
+      </div>
+    </dialog>
+    <dialog id="travel" aria-labelledby="mapTitle">
+      <form method="dialog">
+        <button class="round" aria-label="Tutup peta">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </form>
+      <p class="overline">PAGERAJI · RADIUS <span class="radius"></span></p>
+      <h2 id="mapTitle">Pindah lokasi</h2>
+      <div id="mapWrapper">
+        <canvas id="largeMap" width="810" height="810" aria-label="Peta area, utara di atas"></canvas><b>U</b>
+      </div>
+      <div id="places" class="choices"></div>
+      <p class="guide">Pilih titik untuk langsung berpindah. Tekan reset untuk kembali ke simpang awal.</p>
+      <p class="mapCredit">© OpenStreetMap contributors</p>
+    </dialog>
     <dialog id="panel">
       <form method="dialog">
         <button class="round" aria-label="Tutup">
@@ -144,6 +202,12 @@
       </form>
       <p class="overline">PAGERAJI · BANYUMAS</p>
       <h2>Pengaturan</h2>
+      <button class="linkRow" id="climateMenu">
+        Waktu &amp; cuaca <svg><use href="#i-arrow" /></svg>
+      </button>
+      <button class="linkRow playing" id="mapMenu">
+        Peta &amp; pindah lokasi <svg><use href="#i-arrow" /></svg>
+      </button>
       <h3>Kualitas grafis</h3>
       <div id="quality"><button>Rendah</button><button>Sedang</button><button>Tinggi</button></div>
       <label class="row" for="zoom">Jarak kamera <output id="zoomOut"></output></label
@@ -160,10 +224,11 @@
       <details id="info">
         <summary>Data lokasi dan batas akurasi</summary>
         <p id="accuracy">
-          Rekonstruksi memakai jalan dan 31 tapak bangunan sekitar pin dari OpenStreetMap. Panorama Juni 2015
-          menjadi acuan suasana. Fasad, tinggi, lebar jalan, talud, vegetasi, dan motor adalah perkiraan.
-          Posisi kamera Google berbeda dari simpang OSM. Permukaan fotorealistis Google belum terverifikasi di
-          sini.
+          Rekonstruksi memakai jalan dan 393 tapak bangunan dari OpenStreetMap, termasuk latar di luar radius
+          500 m. Satu ruas di timur digeser sekitar 2,5 m agar dapat dilalui. Panorama Juni 2015 menjadi acuan
+          suasana. Fasad, tinggi, lebar jalan, talud, vegetasi, lampu dan motor adalah perkiraan. Waktu dan
+          cuaca disimulasikan. Posisi kamera Google berbeda dari simpang OSM. Permukaan fotorealistis Google
+          belum terverifikasi di sini.
         </p>
         <p>
           Pin

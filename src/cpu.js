@@ -19,13 +19,14 @@ function pixels(map) {
     const ctx = img.getContext('2d');
     return { w: 128, h: 128, p: ctx.getImageData(0, 0, 128, 128).data };
   }
+  if (map.name === 'liveSky' && imageData.get(img)?.version !== map.version) imageData.delete(img);
   if (!imageData.has(img)) {
     const canvas = document.createElement('canvas');
     const w = (canvas.width = img.width),
       h = (canvas.height = img.height);
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(img, 0, 0);
-    const pixels = { w, h, p: ctx.getImageData(0, 0, w, h).data };
+    const pixels = { w, h, version: map.version, p: ctx.getImageData(0, 0, w, h).data };
     // One reduced mip for CPU movement, with the full map restored at rest.
     if (w > 512 && h > 512) {
       const mw = (canvas.width = 384),
@@ -91,9 +92,25 @@ export function software(canvas) {
     moving = [];
   const sunSize = 2048,
     sun = new Float32Array(sunSize * sunSize);
-  const at = (x, y, z) => [1024 + 8 * (x - 0.73333 * y), 1024 + 8 * (z - 0.3333 * y), y];
+  let originX = 1e6,
+    originZ = 1e6,
+    sx = 0.73,
+    sz = 0.33,
+    weather,
+    fr,
+    fg,
+    fb,
+    nearFog,
+    depthFog,
+    road,
+    pool;
+  const maps = new Set();
+  const at = (x, y, z) => [1024 + 8 * (x - originX - sx * y), 1024 + 8 * (z - originZ - sz * y), y];
   function bake(m) {
     if (!m.castShadow) return;
+    const sphere = m.geometry.boundingSphere;
+    if (sphere && Math.hypot(sphere.center.x - originX, sphere.center.z - originZ) > 158 + sphere.radius)
+      return;
     const blockData = block(m),
       { pos, idx } = blockData;
     const v = new Float32Array(pos.length);
@@ -213,6 +230,15 @@ export function software(canvas) {
           G *= tx[k + 1];
           B *= tx[k + 2];
           if (cut === 0) A *= tx[k + 3] / 255;
+          if (road && weather.water > 0.02) {
+            const patch =
+              Math.sin(U * 14 + V * 5) + Math.sin(V * 13 - U * 2) + Math.sin(U * 67 + V * 38) * 0.19;
+            const a =
+              weather.water * Math.min(0.44, Math.max(0, patch - 1.02) * 0.31) * Math.min(1, depth * 0.145);
+            R += (fr - R) * a;
+            G += (fg - G) * a;
+            B += (fb - B) * a;
+          }
         }
         if (shadowed && depth < (motion ? 22 : 60)) {
           const vx = ((x - w * 0.5) * depth) / fl,
@@ -220,8 +246,8 @@ export function software(canvas) {
           const X = world[0] * vx + world[4] * vy - world[8] * depth + world[12];
           const Y = world[1] * vx + world[5] * vy - world[9] * depth + world[13];
           const Z0 = world[2] * vx + world[6] * vy - world[10] * depth + world[14];
-          const uS = 1024 + 8 * (X - 0.73333 * Y),
-            vS = 1024 + 8 * (Z0 - 0.33333 * Y);
+          const uS = 1024 + 8 * (X - originX - sx * Y),
+            vS = 1024 + 8 * (Z0 - originZ - sz * Y);
           const ix = uS | 0,
             iz = vS | 0,
             k = ix + sunSize * iz,
@@ -235,19 +261,24 @@ export function software(canvas) {
               (1 - b) * (darkness * (1 - a) + a * +(sun[k + 1] > l)) +
               b * ((1 - a) * +(sun[k + sunSize] > l) + a * +(sun[k + sunSize + 1] > l));
           }
+          darkness *= weather.shadow;
           R *= 1 - darkness * 0.418;
           G *= 1 - darkness * 0.376;
           B *= 1 - darkness * 0.285;
         }
-        if (shadeFog && depth > 25) {
-          let t = Math.min(1, (depth - 25) / (motion ? 54 : 87));
+        if (shadeFog && depth > nearFog) {
+          let t = Math.min(1, (depth - nearFog) / depthFog);
           t = t * t * (3 - 2 * t);
-          R += (203 - R) * t;
-          G += (223 - G) * t;
-          B += (220 - B) * t;
+          R += (fr - R) * t;
+          G += (fg - G) * t;
+          B += (fb - B) * t;
         }
         const k = o * 4;
-        if (A < 1) {
+        if (pool) {
+          buf[k] += R * A;
+          buf[k + 1] += G * A;
+          buf[k + 2] += B * A;
+        } else if (A < 1) {
           buf[k] += (R - buf[k]) * A;
           buf[k + 1] += (G - buf[k + 1]) * A;
           buf[k + 2] += (B - buf[k + 2]) * A;
@@ -293,6 +324,9 @@ export function software(canvas) {
     cut = m.alphaTest * 255;
     alpha = m.opacity;
     shadeFog = m.fog;
+    road = mesh.name === 'asphalt';
+    pool = mesh.name === 'pools';
+    if (alpha === 0) return;
     shadowed = !!data.c && mesh.receiveShadow && !m.isMeshBasicMaterial;
     for (let i = 0; i < pos.length; i += 3) {
       const x = pos[i],
@@ -357,7 +391,9 @@ export function software(canvas) {
         Math.max(Math.abs(dx - ax), Math.abs(dy - ay), Math.abs(ex - ax), Math.abs(ey - ay)) < az * 0.005
       )
         continue;
-      let light = 1;
+      let sr = 1,
+        sg = 1,
+        sb = 1;
       if (!m.isMeshBasicMaterial) {
         const nx = normal[a],
           ny = normal[a + 1],
@@ -366,12 +402,22 @@ export function software(canvas) {
           Y = nx * elem[1] + ny * elem[5] + nz * elem[9],
           V = nx * elem[2] + ny * elem[6] + nz * elem[10];
         const len = Math.sqrt(X * X + Y * Y + V * V) || 1;
-        const dir = (0.618 * X + 0.731 * Y + 0.292 * V) / len;
-        light = 0.385 + 0.79 * Math.max(0, dir);
+        const L = weather.dir;
+        const dir = Math.max(0, (L.x * X + L.y * Y + L.z * V) / len);
+        const hemi = weather.hemi * 0.316,
+          light = weather.power * 0.265 * dir;
+        sr = hemi * weather.ambient.r + light * weather.sun.r;
+        sg = hemi * weather.ambient.g + light * weather.sun.g;
+        sb = hemi * weather.ambient.b + light * weather.sun.b;
+        if (mesh.name === 'windows') {
+          sr += weather.glow * 4.95;
+          sg += weather.glow * 2.3;
+          sb += weather.glow * 0.7;
+        }
       }
-      r = gamma(light * (c ? (c[a] + c[d] + c[e]) / 3 : mat.r));
-      g = gamma(light * (c ? (c[a + 1] + c[d + 1] + c[e + 1]) / 3 : mat.g));
-      b = gamma(light * (c ? (c[a + 2] + c[d + 2] + c[e + 2]) / 3 : mat.b));
+      r = gamma(sr * mat.r * (c ? (c[a] + c[d] + c[e]) / 3 : 1));
+      g = gamma(sg * mat.g * (c ? (c[a + 1] + c[d + 1] + c[e + 1]) / 3 : 1));
+      b = gamma(sb * mat.b * (c ? (c[a + 2] + c[d + 2] + c[e + 2]) / 3 : 1));
       const A = idx[k] * 2,
         D = idx[k + 1] * 2,
         E = idx[k + 2] * 2;
@@ -429,13 +475,34 @@ export function software(canvas) {
         if (!obj.isMesh || obj.parent !== scene) return;
         if (obj.geometry.attributes.color || obj.material.side === T.BackSide) {
           staticParts.push(obj);
-          bake(obj);
+          if (obj.material.map) maps.add(obj.material.map);
           obj.userData.fixed = true;
         }
       });
     }
-    for (const obj of staticParts) pixels(obj.material.map);
-    const current = pose + '|' + fl + '|' + generation;
+    for (const map of maps) pixels(map);
+    weather = scene.userData.weather;
+    const D = weather.dir;
+    const ux = D.x / Math.max(D.y, 0.45),
+      uz = D.z / Math.max(D.y, 0.45);
+    if (
+      Math.abs(worldMat[12] - originX) > 44 ||
+      Math.abs(worldMat[14] - originZ) > 44 ||
+      Math.hypot(ux - sx, uz - sz) > 0.16
+    ) {
+      originX = worldMat[12];
+      originZ = worldMat[14];
+      sx = ux;
+      sz = uz;
+      sun.fill(-999);
+      for (const obj of staticParts) bake(obj);
+    }
+    nearFog = scene.fog.near;
+    depthFog = Math.max(2, Math.min(scene.fog.far, motion ? 68 : 96) - nearFog);
+    fr = gamma(weather.mist.r) * 255;
+    fg = gamma(weather.mist.g) * 255;
+    fb = gamma(weather.mist.b) * 255;
+    const current = pose + '|' + fl + '|' + generation + '|' + weather.key;
     if (dirty || current !== prev) {
       visible.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, frame));
       buf.fill(255);

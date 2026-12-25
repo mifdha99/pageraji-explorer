@@ -4,7 +4,7 @@ export const settings = {
   location: 'Pageraji',
   region: 'Cilongok, Banyumas',
   center: area.center, // WGS84 [lat, lon]
-  radius: 100,
+  radius: 500,
   // Start on the west footway. The default boom ends above the OSM junction.
   spawn: { x: 4.25, z: -3.184, yaw: Math.atan2(-111.79, 19.354) },
   reference: {

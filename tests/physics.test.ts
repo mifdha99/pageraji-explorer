@@ -3,10 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { AnimationMixer, Box3, Vector3 } from 'three';
+import { places } from '../src/radar';
+import { skies, advance, makeClimate, describe, clock } from '../src/climate';
 import { Explorer, rest } from '../src/controller';
 import { settings } from '../src/config';
 import {
   colliders,
+  blockedSamples,
+  segments,
+  roads,
   constrain,
   foundations,
   fromMeters,
@@ -27,15 +32,16 @@ import { ecefToLocal } from '../src/tiles';
 const approx = (a: number, b: number, tol = 1e-6) => assert(Math.abs(a - b) < tol, a + ' vs ' + b);
 function free() {
   colliders.length = 0;
-  solid(151, 155, 1, 1);
+  solid(551, 555, 1, 1);
   const p = new Explorer();
   p.ready();
   return p;
 }
 test('pin WGS84, arah utara, meter dan titik simpang', () => {
   assert.deepEqual(settings.center, [-7.4009092, 109.1586991]);
-  assert.equal(homes.length, 31);
-  assert.equal(homes.filter((h) => Math.hypot(h.x, h.z) < radius).length, 23);
+  assert.equal(radius, 500);
+  assert.equal(homes.length, 393);
+  assert.equal(homes.filter((h) => Math.hypot(h.x, h.z) < radius).length, 288);
   approx(mainX(-2.444), 8.523);
   approx(westZ(8.523), -2.444);
   const [lat, lon] = fromMeters(100, -100);
@@ -84,22 +90,22 @@ test('jalan → lari → berputar → berhenti → reset', () => {
   approx(p.z, settings.spawn.z);
   approx(p.yaw, yaw);
 });
-test('batas 100 m, 72 arah dan gerak diagonal, berjalan maupun berlari', () => {
+test('batas 500 m, 72 arah dan gerak diagonal, berjalan maupun berlari', () => {
   for (let i = 0; i < 72; i++) {
     const p = free(),
       a = (i * Math.PI) / 36;
-    p.x = 97 * Math.sin(a);
-    p.z = -97 * Math.cos(a);
+    p.x = (radius - 3) * Math.sin(a);
+    p.z = -(radius - 3) * Math.cos(a);
     p.y = groundY(p.x, p.z);
     p.view = p.yaw = a - (i % 2 ? Math.PI / 4 : 0);
     for (let j = 0; j < 38; j++) {
       p.step(0.09, { right: i % 2, forward: 1, run: i % 3 !== 0 });
-      assert(p.distance <= 100 + 1e-9);
+      assert(p.distance <= radius + 1e-9);
       approx(p.y, groundY(p.x, p.z));
     }
     assert(p.nearEdge);
-    approx(p.distance, 100);
-    approx(Math.hypot(...constrain(200 * Math.cos(a), 200 * Math.sin(a))), 100);
+    approx(p.distance, radius);
+    approx(Math.hypot(...constrain(800 * Math.cos(a), 800 * Math.sin(a))), radius);
   }
 });
 test('pijakan, gravitasi dan pemulihan otomatis', () => {
@@ -112,7 +118,7 @@ test('pijakan, gravitasi dan pemulihan otomatis', () => {
   p.x = NaN;
   p.step(0.02, rest());
   approx(p.x, settings.spawn.x);
-  p.z = 155;
+  p.z = radius + 55;
   p.step(0.02, rest());
   assert(p.distance < 100);
   p.y = -100;
@@ -143,21 +149,21 @@ test('penghalang putar, kamera memendek, karakter tidak menembus dinding tipis',
     for (const [x, z] of b.points) assert(obstacle(x, z, 0));
   }
 });
-test('lintasan jalan utama hingga batas utara dan selatan', () => {
+test('lintasan utama menuju pertigaan utara dan batas selatan', () => {
   for (const sign of [-1, 1]) {
     const p = new Explorer();
     foundations();
     p.ready();
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < 3600; i++) {
       const next = p.z + sign * 0.4;
       p.view = Math.atan2(mainX(next) - p.x, p.z - next);
       p.step(1 / 30, { ...rest(), forward: 1, run: true });
       assert(!obstacle(p.x, p.z));
       approx(p.y, groundY(p.x, p.z));
-      assert(p.distance <= 100 + 1e-9);
-      if (p.distance >= 99.999) break;
+      assert(p.distance <= radius + 1e-9);
+      if (p.distance >= radius - 0.001 || p.z <= -459) break;
     }
-    assert(p.distance > 99.99);
+    assert(sign > 0 ? p.distance > radius - 0.01 : p.z <= -459);
     assert.equal(p.recoveries, 0);
   }
 });
@@ -203,7 +209,7 @@ test('GLB benar-benar dimuat, tinggi dan tiga animasi valid, telapak menyentuh t
   }
 });
 
-test('panorama Juni 2015, titik pembanding dan jalur barat sampai batas', () => {
+test('panorama Juni 2015, titik pembanding dan 100 meter pertama jalur barat', () => {
   const { reference } = settings;
   const [x, z] = toMeters(...(reference.camera as [number, number]));
   approx(x, 6.04, 0.01);
@@ -217,13 +223,13 @@ test('panorama Juni 2015, titik pembanding dan jalur barat sampai batas', () => 
   approx(westZ(p.x), p.z, 0.002);
   for (let k = 0; k < 810; k++) {
     p.step(1 / 30, { ...rest(), run: true, forward: 1 });
-    assert(p.distance <= 100 + 1e-9);
+    assert(p.distance <= radius + 1e-9);
     approx(p.y, groundY(p.x, p.z));
     assert(Math.abs(westZ(p.x) - p.z) < 0.005);
     assert(!obstacle(p.x, p.z));
-    if (p.nearEdge && p.distance > 99.999) break;
+    if (p.distance >= 100) break;
   }
-  approx(p.distance, 100);
+  assert(p.distance >= 100 && p.distance < 100.2);
   assert.equal(p.recoveries, 0);
 });
 
@@ -240,4 +246,48 @@ test('tajuk pisang memendekkan lengan kamera tanpa menghalangi pejalan', () => {
   for (let i = 0; i < 45; i++) p.camera(0.04);
   approx(p.boom, p.zoom, 0.001);
   foundations();
+});
+test('semua titik jalan dan titik pindah aman', () => {
+  foundations();
+  const p = new Explorer();
+  p.ready();
+  assert.equal(roads.length, 16);
+  assert.equal(
+    segments.length,
+    roads.reduce((n, r) => n + r.path.length - 1, 0),
+  );
+  const sampled = blockedSamples();
+  assert.equal(sampled.blocked, 0);
+  assert(sampled.count > 15800);
+  for (const place of places) {
+    assert(p.relocate(place), place.label);
+    assert(p.distance <= 500);
+    assert(!obstacle(p.x, p.z));
+    approx(p.y, groundY(p.x, p.z));
+    p.step(0.05, rest());
+    assert.equal(p.recoveries, 0);
+  }
+  assert(!p.relocate({ x: 0, z: 502, yaw: 0 }));
+  assert(!p.relocate({ ...homes[0] }));
+  p.reset();
+  approx(p.distance, Math.hypot(settings.spawn.x, settings.spawn.z));
+});
+test('preset cuaca, genangan, waktu WIB dan siklus otomatis melewati tengah malam', () => {
+  assert.equal(Object.keys(skies).length, 12);
+  const d = makeClimate({ minute: 1439, preset: 'Badai', cycle: 10 });
+  assert.equal(describe(d).storm, true);
+  assert.equal(describe(d).night, 1);
+  advance(5, 0, d);
+  assert.equal(clock(d.minute), '00.11');
+  d.cycle = -1;
+  advance(0, Date.UTC(2026, 0, 1, 19, 23), d);
+  assert.equal(clock(d.minute), '02.23');
+  for (const preset of Object.keys(skies)) {
+    const { rain, water, day, wind } = describe(makeClimate({ preset, minute: 720 }));
+    assert.equal(day, 1);
+    assert(rain >= 0 && rain <= 1 && water >= rain * 0.88 && wind >= 0);
+  }
+  assert.equal(makeClimate({ preset: 'hilang' }).preset, 'Cerah');
+  assert.equal(describe(makeClimate({ preset: 'Usai hujan' })).rain, 0);
+  assert.equal(describe(makeClimate({ preset: 'Usai hujan' })).water, 0.96);
 });

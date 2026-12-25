@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync } from 'node:fs';
 const url = process.env.APP_URL || 'http://127.0.0.1:8384/';
 const mode = process.argv[2] || 'desktop',
-  mobile = mode === 'touch';
+  mobile = mode === 'touch' || mode === 'weatherTouch';
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.CHROME_PATH || undefined,
@@ -28,7 +28,8 @@ try {
     isMobile: mobile,
   });
   page.setDefaultTimeout(40000);
-  const click = (id) => page.locator('#' + id).click();
+  const click = (id) =>
+    mode === 'weatherGL' ? page.locator('#' + id).dispatchEvent('click') : page.locator('#' + id).click();
   const read = (id) => page.locator('#' + id).innerText();
   const info = async () => await page.locator('#performance').textContent();
   const dist = async () => Number((await read('meters')).replace(' m', '').replace(',', '.'));
@@ -37,7 +38,16 @@ try {
     mkdirSync(process.env.SHOTS, { recursive: true });
     await page.screenshot({ path: process.env.SHOTS + '/' + name + '.jpg', quality: 87 });
   };
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => {
+    errors.push(e.message);
+    console.error(e.message);
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /Shader Error|VALIDATE_STATUS|GL_INVALID/.test(m.text())) {
+      console.error(m.text());
+      errors.push(m.text());
+    }
+  });
   page.on('requestfailed', (r) => failed.push(new URL(r.url()).pathname));
   let calls = 0;
   await page.route('https://tile.googleapis.com/**', (r) => {
@@ -116,6 +126,87 @@ try {
   assert.match(await info(), /jalur terhalang 0/);
   assert.match(await info(), /Pemulihan 0/);
   console.log('initial', await info());
+  if (mode.startsWith('weather')) {
+    const pick = async (box, name) =>
+      mode === 'weatherGL'
+        ? page
+            .locator('#' + box)
+            .getByRole('button', { name, exact: true })
+            .dispatchEvent('click')
+        : page
+            .locator('#' + box)
+            .getByRole('button', { name, exact: true })
+            .click();
+    const apply = async (time, sky, name) => {
+      await click('skyButton');
+      await pick('times', time);
+      await pick('skies', sky);
+      assert.equal(await read('skyLabel'), sky);
+      await page.waitForTimeout(440);
+      if (name === 'sore') await shot(mode + '-panel');
+      await click('doneSky');
+      await page.waitForTimeout(500);
+      await shot(mode + '-' + name);
+      console.log(name, await page.locator('#quickHour').textContent(), await dist());
+    };
+    await click('menu');
+    await page.uncheck('#debug');
+    await click('resume');
+    await apply('Sore', 'Usai hujan', 'sore');
+    await apply('Malam', 'Hujan deras', 'malam');
+    await apply('Pagi', 'Kabut', 'kabut');
+    await apply('Siang', 'Hujan', 'hujan');
+    await apply('Senja', 'Cerah', 'senja');
+    await click('skyButton');
+    await click('defaultSky');
+    await click('doneSky');
+    await click('locate');
+    await shot(mode + '-peta');
+    const list = page.locator('#places button');
+    assert.equal(await list.count(), 6);
+    await list.nth(1).click();
+    await page.waitForSelector('#notice', { state: 'hidden' });
+    await page.waitForTimeout(650);
+    assert((await dist()) > 245);
+    await shot(mode + '-utara');
+    await click('locate');
+    await list.nth(2).click();
+    await page.waitForSelector('#notice', { state: 'hidden' });
+    await page.waitForTimeout(650);
+    assert((await dist()) > 400);
+    await shot(mode + '-timur');
+    await click('reset');
+    assert.equal(await dist(), initial);
+    if (mode !== 'weatherGL') {
+      await click('menu');
+      await click('climateMenu');
+      for (const el of await page.locator('#skies button').all()) {
+        await el.click();
+        assert.equal(await el.getAttribute('aria-pressed'), 'true');
+      }
+      await page.selectOption('#cycle', '10');
+      const start = await page.locator('#hour').textContent();
+      await page.waitForTimeout(1350);
+      assert.notEqual(await page.locator('#hour').textContent(), start);
+      await page.selectOption('#cycle', '-1');
+      assert.equal(await page.locator('#cycle').inputValue(), '-1');
+      await page.locator('#custom summary').click();
+      await page.locator('#parameter2').press('Home');
+      await page.locator('#minute').press('End');
+      assert.equal(await read('hour'), '23.59');
+      assert.equal(await read('skyLabel'), 'Kustom');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#skyPanel', { state: 'hidden' });
+      await page.reload();
+      await page.waitForSelector('#play:enabled');
+      await click('skyButton');
+      assert.equal(await read('hour'), '23.59');
+      assert.equal(await read('skyLabel'), 'Kustom');
+      await click('defaultSky');
+      assert.equal(await read('hour'), '09.15');
+      await click('doneSky');
+    }
+  }
   if (mode === 'study') {
     await click('menu');
     await page.uncheck('#debug');
@@ -243,13 +334,16 @@ try {
         await page.locator('#quality button').first().click();
         await page.keyboard.press('Escape');
         await page.waitForSelector('#panel', { state: 'hidden' });
+        await click('locate');
+        await page.locator('#places button').nth(3).click();
+        assert((await dist()) > 485);
         await page.keyboard.down('Shift');
         await page.keyboard.down('w');
         await page.waitForSelector('#edge:visible', { timeout: 45000 });
         await page.waitForTimeout(3200);
         await page.keyboard.up('w');
         await page.keyboard.up('Shift');
-        assert.equal(await dist(), 100);
+        assert.equal(await dist(), 500);
         assert.equal(await read('edge'), 'Batas area eksplorasi');
         console.log('edge', await info());
         await click('menu');

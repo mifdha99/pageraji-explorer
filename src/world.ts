@@ -3,11 +3,13 @@ import { settings, type Quality } from './config';
 import { Explorer } from './controller';
 import { avatar } from './avatar';
 import { vehicles } from './vehicles.js';
-import { buildings, utilities } from './buildings.js';
-import { gardens } from './garden.js';
+import { roadMirror } from './reflections.js';
+import { atmosphere } from './atmosphere.js';
+import { buildings, utilities, outerHomes } from './buildings.js';
+import { gardens, outerGardens } from './garden.js';
 import { ground, lights, sky } from './terrain.js';
-import { meshes, flush, textureErrors, textureLoads, sin } from './kit.js';
-import { colliders, foundations, groundY, height, mainX, obstacle, solid, westZ, radius } from './geo';
+import { meshes, seedForLayer, flush, textureErrors, textureLoads, sin } from './kit.js';
+import { colliders, foundations, groundY, height, blockedSamples, solid, westZ } from './geo';
 import { mapFailure, mapProblem } from './mapPolicy';
 function flag(scene: T.Scene, x: number, z: number, w: number, h: number) {
   solid(x, z, 0.12, 0.12, 0, h);
@@ -89,6 +91,7 @@ export async function createWorld(
   ground();
   flush(scene);
   await next('Menempatkan bangunan dan penghalang…');
+  seedForLayer(126483);
   buildings();
   utilities();
   vehicles();
@@ -97,6 +100,15 @@ export async function createWorld(
   await next('Menata pohon pisang, kelapa dan semak…');
   gardens();
   flush(scene);
+  await next('Menyiapkan jalan dan rumah hingga 500 m…');
+  outerHomes();
+  flush(scene);
+  await next('Menyiapkan kebun dan lampu jalan…');
+  outerGardens();
+  flush(scene);
+  const weather = atmosphere(scene, clouds, light, gpu);
+  const mirror = roadMirror(gpu, scene, clouds);
+  const skyline = meshes.filter(([, name]) => name === 'far').map(([mesh]) => mesh as T.Mesh);
   await next('Memuat karakter dan animasi…');
   const actor = await avatar();
   scene.add(actor.root);
@@ -158,20 +170,22 @@ export async function createWorld(
   }
   change(quality);
   addEventListener('resize', resize);
-  const detail = (meshes as [T.Mesh, string][]).filter(([, name]) =>
-    ['meadow', 'leaf', 'foliage', 'fronds', 'shadow', 'vehicle', 'solid', 'palm', 'roof'].includes(name),
-  );
+  const detail = (meshes as [T.Mesh, string][]).filter(([, name]) => name !== 'far');
   function lod(playerPos: { x: number; z: number }) {
     if (Math.hypot(lastX - playerPos.x, lastZ - playerPos.z) < 2) return;
     lastX = playerPos.x;
     lastZ = playerPos.z;
     for (const [obj, name] of detail) {
       const b = obj.geometry.boundingSphere!;
-      const range = ['meadow', 'leaf', 'shadow', 'vehicle'].includes(name)
+      const range = ['meadow', 'meadowSoil', 'leaf', 'shadow', 'vehicle', 'cracks'].includes(name)
         ? viewRadius
         : gpu
-          ? Math.max(63, viewRadius + 28)
-          : 86;
+          ? quality === 'Rendah'
+            ? 98
+            : quality === 'Sedang'
+              ? 122
+              : 146
+          : 91;
       obj.visible = Math.hypot(b.center.x - playerPos.x, b.center.z - playerPos.z) < range + b.radius;
     }
   }
@@ -230,9 +244,16 @@ export async function createWorld(
       if (stream) return false;
     }
     lod(focus);
-    for (const move of flags) move(t);
-    light(focus.x, focus.z);
+    for (const mesh of skyline) {
+      mesh.position.copy(camera.position);
+      mesh.updateMatrix();
+    }
+    camera.updateMatrixWorld();
+    const conditions = weather(focus, camera, t, quality, study);
+    actor.shadows(conditions.dir, conditions.shadow);
+    for (const move of flags) move(t * (0.43 + conditions.wind * 2.54));
     clouds.position.copy(camera.position);
+    mirror.update(camera, conditions, t, quality, scale);
     renderer.render(scene, camera);
     if (!study && player.speed > 0.15) {
       elapsed += dt;
@@ -273,11 +294,7 @@ export async function createWorld(
     },
     backend: gpu ? 'WebGL 2' : 'Canvas CPU',
     diagnostics() {
-      let blocked = 0;
-      for (let k = -100; k <= 100; k += 0.1) {
-        if (Math.hypot(mainX(k), k) <= radius && obstacle(mainX(k), k)) blocked++;
-        if (k <= 8.52 && Math.hypot(k, westZ(k)) <= radius && obstacle(k, westZ(k))) blocked++;
-      }
+      const { blocked } = blockedSamples();
       return { blocked, obstacles: colliders.length, ground: groundY(player.x, player.z) };
     },
     dispose() {
@@ -290,10 +307,13 @@ export async function createWorld(
         if (obj instanceof T.Mesh) {
           obj.geometry.dispose();
           obj.material.map?.dispose();
+          obj.material.normalMap?.dispose();
+          obj.material.roughnessMap?.dispose();
           obj.material.dispose();
         }
       });
       meshes.length = 0;
+      mirror.dispose();
       sun.shadow.dispose();
       gpu?.dispose();
       scene.clear();
