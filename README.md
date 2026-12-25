@@ -1,51 +1,51 @@
 # Langkah 3D · Pageraji dalam radius 500 m
 
-**[Mulai Jelajah di GitHub Pages](https://mifdha99.github.io/pageraji-explorer/)** · [Hasil pengujian](PENGUJIAN.md) · [Tangkapan layar](screenshots/)
+**[Mulai Jelajah di GitHub Pages](https://mifdha99.github.io/pageraji-explorer/)** · [Hasil pengujian](PENGUJIAN.md) · [Arsip tampilan lama](screenshots/)
 
 Jelajah orang pertama dan ketiga dalam radius **500 m** dari [pin Google Maps](https://maps.app.goo.gl/geyBQpmmN2dJGSGz9) di Pageraji, Cilongok, Banyumas. Aplikasi berjalan tanpa akun, API key, atau akses GPS. Pilih **Mulai Jelajah** untuk masuk ke gang barat. Maju melewati motor dan rumah berteras. Untuk kembali ke Jl. Gedong Papak, putar kamera ke belakang lalu maju melewati simpang.
 
-![Tampilan permainan aktual di Chromium](screenshots/webgl-jalan.jpg)
+## Bentuk lingkungan sekitar simpang
+
+Langsung lihat [gang barat](https://mifdha99.github.io/pageraji-explorer/?lihat=gang), [rumah sudut](https://mifdha99.github.io/pageraji-explorer/?lihat=sudut), [jalan utama](https://mifdha99.github.io/pageraji-explorer/?lihat=utama) atau [rumah merah](https://mifdha99.github.io/pageraji-explorer/?lihat=merah). Pilih **Jelajah dari sini** untuk berjalan dari titik itu. Tekan **R** atau tombol reset untuk kembali ke gang.
+
+Fokus pemodelan manual ada di mulut gang dan deretan rumah di sebelah timur Jl. Gedong Papak, hingga sekitar 40 m dari simpang. Lima tapak diberi bentuk khusus. Acuan suasana adalah panorama Juni 2015 yang dipilih pengguna. Tafsir visual tidak dapat membuktikan kesamaan 99%. Sisi belakang, bagian tertutup, ukuran, posisi tanaman dan pengaitan tampak rumah ke tapak OSM masih perlu survei. Bagian lain dalam radius 500 m tetap dapat dijelajahi.
+
+| Tapak OSM | Rancangan yang bisa diperiksa di model |
+| --- | --- |
+| [869932817](https://www.openstreetmap.org/way/869932817) | Teras menghadap jalan utama. Dinding papan berjendela menghadap gang. Ada halaman tinggi dan atap tambahan di teras. |
+| [851182205](https://www.openstreetmap.org/way/851182205) | Atap pelana menghadap jalan, rangka segitiga, teras merah muda, pintu dan jendela tidak simetris. Bagian belakang dimundurkan dalam tapak yang sama. |
+| [851182206](https://www.openstreetmap.org/way/851182206) | Dinding bata samping, sabuk beton, dua jendela, pintu terbuka gelap dan sayap rendah. |
+| [851182207](https://www.openstreetmap.org/way/851182207) | Rumah hijau pucat, teras panjang bertiang, tembok rendah dan atap seng landai. |
+| [851182199](https://www.openstreetmap.org/way/851182199) | Massa terang berteras beratap genteng di utara. Detail bangunan yang tertutup pohon lebih tentatif. |
 
 ## Melihat dari ketinggian mata
 
 Tekan **V** atau ketuk **ikon mata** di kanan atas saat bermain. Posisi dan arah tetap sama. Coba berjalan di gang, lalu pilih **Jalur timur** pada minimap untuk melihat petak padi dan garis bukit. Tekan sekali lagi untuk melihat karakter dari belakang.
 
-![Mode orang pertama saat bermain](screenshots/webgl-mata.jpg)
-
 Kamera orang pertama berada 1,635 m di atas pijakan. Gerakan kepala kecil mengikuti kecepatan dan berhenti jika pengaturan sistem mengurangi gerakan. Dalam mode ini zoom mengubah sudut pandang. Kamera orang ketiga memakai jarak yang dapat disetel. Model karakter setinggi kira-kira 1,75 m memiliki jaket, celana, topi dan ransel bertekstur. Kemiringan telapak mengikuti bidang tanah setempat dengan penyeimbang tubuh bagian atas.
-
-[Tampilan sentuh orang pertama](screenshots/touch-mata.jpg) · [Tampilan sentuh orang ketiga](screenshots/touch-jalan.jpg) · [Layar mendatar](screenshots/touch-lanskap.jpg)
 
 ## Waktu, cuaca dan peta
 
 - Tekan **ikon cuaca** di baris atas atau pilih **Waktu & cuaca** di Pengaturan. Coba **Sore** dan **Usai hujan** untuk melihat pantulan di aspal. Pilih **Malam** dan **Hujan deras** untuk melihat lampu jalan serta jendela. Ikon speaker mengaktifkan suara sintetis berupa langkah, burung, jangkrik, angin, hujan dan guntur sesuai kondisi. Bunyi langkah berubah menurut kecepatan, kedekatan dengan tepi jalan dan kebasahan.
 - Atur jam hingga menit atau pilih Fajar, Pagi, Siang, Sore, Senja, atau Malam. **Jam tetap** mengunci waktu. **Ikuti WIB** mengikuti jam perangkat yang dikonversi ke UTC+7. Siklus otomatis berlangsung 10, 30 atau 60 menit per hari permainan saat simulasi berjalan. Menggeser jam mengembalikan mode tetap.
 - Ada 12 pilihan cuaca. **Atur intensitas** mengubah tutupan awan, hujan, kabut, angin dan kebasahan aspal. Hujan menetapkan tingkat minimum basah. Parameter cuaca berlaku langsung, termasuk ketika mengganti dari hujan ke cerah. Preferensi disimpan di browser bila tersedia. **Atur ulang** mengembalikan pukul 09.15 dan cuaca cerah. Cuaca serta posisi benda langit disimulasikan secara artistik.
-- Ketuk **minimap** atau pilih **Peta & pindah lokasi**. Enam tombol menyediakan jalan pintas ke simpang awal, utara, timur, selatan, barat dan barat laut. Pilih **Jalur selatan**, lalu lari lurus untuk menguji batas. Nama arah adalah label navigasi. Batas geografis tetap berlaku.
+- Ketuk **minimap** atau pilih **Peta & pindah lokasi**. Delapan tombol menyediakan jalan pintas ke simpang awal, utara, timur, selatan, barat, barat laut, rumah sudut dan rumah merah. Pilih **Jalur selatan**, lalu lari lurus untuk menguji batas. Nama arah adalah label navigasi. Batas geografis tetap berlaku.
 - Fitur simulasi ini ada di rekonstruksi publik. Pembanding simpang mempertahankan pencahayaan pagi untuk membandingkan komposisi. Keluar dari pembanding untuk memulihkan jam dan cuaca permainan.
 
-| [Sore setelah hujan](screenshots/webgl-sore.jpg) | [Hujan malam](screenshots/webgl-malam.jpg) |
-| --- | --- |
-| ![Aspal basah di gang](screenshots/webgl-sore.jpg) | ![Lampu pada hujan malam](screenshots/webgl-malam.jpg) |
-
-[Pilihan waktu di ponsel](screenshots/touch-panel.jpg) · [Peta](screenshots/touch-peta.jpg) · [Kabut](screenshots/webgl-kabut.jpg) · [Batas 500 m](screenshots/desktop-batas.jpg) · [Jalur timur](screenshots/webgl-timur.jpg)
+Semua berkas di folder screenshots merupakan arsip sebelum revisi bentuk bangunan. Gunakan tautan langsung di atas untuk melihat keadaan versi yang dipublikasikan.
 
 ## Membandingkan dengan panorama
 
-1. Pilih **Bandingkan · Juni 2015** di halaman awal atau **Bandingkan simpang** di pengaturan saat bermain.
-2. Geser tampilan **Model 3D** untuk melihat ke arah jalan utama. Model dimulai pada arah 262,37° dari utara, menunduk 5,47°. Di layar tegak cakupan mendatar lebih sempit.
-3. Pilih **Street View** untuk membuka panorama resmi yang dibagikan lewat Google Maps, ID `5nDp1aewhBZoSSCHmh_nHQ`. Internet diperlukan. Jika sematan tidak muncul, ikon panah membuka [titik dan tanggal rujukan](https://www.google.com/maps/@-7.4009208,109.1587538,231a,75y,262.37h,84.53t/data=!3m8!1e1!3m6!1s5nDp1aewhBZoSSCHmh_nHQ!2e0!5s20150601T000000!7i13312!8i6656) di Google Maps. Google mengelola ketersediaan citra.
-4. Tombol × mengembalikan kamera permainan dan posisi karakter. Arah pada dua tampilan dapat diputar sendiri-sendiri. Menjelajah panorama tidak memindahkan karakter.
-
-![Simpang dalam rekonstruksi 3D](screenshots/study-simpang.jpg)
-
-[Motor dan tanaman andong](screenshots/study-motor.jpg) · [Teras dan talud](screenshots/study-rumah.jpg) · [Arah jalan utama](screenshots/study-utama.jpg) · [Kontrol ponsel](screenshots/touch-jalan.jpg)
+1. Pilih **Bandingkan · Juni 2015** di beranda atau di pengaturan saat bermain. Pilih **Gang barat**, **Rumah sudut**, **Jalan utama** atau **Rumah merah**.
+2. Geser tampilan **Model 3D** untuk mengubah arah pandang. Pilih lagi nama sudut untuk mengembalikan arah awal. Di layar tegak bidang pandang lebih sempit.
+3. Pilih **Street View** untuk memuat panorama dalam sematan terpisah Google Maps. Internet diperlukan. Jika sematan tidak tampil, ikon panah membuka panorama di Google Maps. Google menentukan ketersediaan dan tanggal gambar. Pergerakan dalam panorama tidak menggerakkan model atau karakter.
+4. Kembali ke **Model 3D**, lalu pilih **Jelajah dari sini** untuk berpindah ke titik jalan yang diuji. Tombol × mengembalikan posisi permainan sebelumnya.
 
 ## Ketelitian lokasi
 
 Pusat WGS84 adalah **−7.4009092, 109.1586991**. Tautan pendek mengarah ke pin yang ditampilkan Google Maps sebagai 7°24′03,3″ LS, 109°09′31,3″ BT, kode H5X5+JFP Pageraji, Kabupaten Banyumas. Tampilan URL Google membulatkan koordinat ke enam desimal. Data pin asli disimpan di [area.json](src/area.json). Karakter mulai di gang barat sekitar **5,3 m** dari pusat, pada posisi lokal X = 4,25 m dan Z = −3,184 m, kira-kira −7.4008804, 109.1587376.
 
-Kamera panorama berada di **−7.4009208, 109.1587538**. Selisih mendatarnya sekitar 4,48 m terhadap simpul pertigaan OSM. Jalan dan minimap memakai garis tengah OSM. Untuk komposisi searah, kamera pembanding model ditempatkan di mulut gang pada X = 7,55 m dan Z = −3,68 m, sekitar 5,19 m dari kamera Google. Tinggi kamera 2,18 m adalah pilihan visual. Sudut pandang, perspektif, dan letak objek di layar dapat berbeda. Radius bertambah dari 100 m menjadi 500 m dengan pin yang sama.
+[Panorama simpang](https://www.google.com/maps/@-7.4009208,109.1587538,231a,75y,262.37h,84.53t/data=!3m8!1e1!3m6!1s5nDp1aewhBZoSSCHmh_nHQ!2e0!5s20150601T000000!7i13312!8i6656) berada di **−7.4009208, 109.1587538**, sekitar 4,48 m dari simpul jalan OSM. Jalan dan minimap mengikuti garis OSM. Kamera pembanding model di mulut gang berada di X 8,39 m dan Z −3,59 m. Azimut awal untuk ketiga tampilan simpang adalah 262,37°, 313,12° dan 3,02°. [Panorama kedua](https://www.google.com/maps/@-7.4012062,109.1587124,231a,75y,109.15h,94.226t/data=!3m8!1e1!3m6!1swL8hdFqRnHeiSLZ6k9eO6A!2e0!5s20150601T000000!7i13312!8i6656) berada di **−7.4012062, 109.1587124**. Kamera model untuk rumah merah berada di X 4,20 m dan Z 30,70 m dengan azimut 109,15°. Tinggi kamera 2,26 m dan penempatan di jalan untuk perbandingan adalah pilihan visual. Perspektif dan letak objek di layar dapat berbeda.
 
 Acuan visual adalah suasana Juni 2015. Pada pandangan barat tampak tanaman pisang, andong merah, semak rapat, motor, rumah di sisi yang lebih tinggi dan bayangan pohon. Pada arah utara tampak perkerasan tanpa marka, pagar tanaman, talud, kelapa serta kabel. Versi ini mengutamakan tampilan kebun di simpang. Warung yang terlihat di panorama Mei 2026 tidak digunakan sebagai fasad rujukan 2015. Kecocokan dengan seluruh desa pada tahun tertentu belum dibuktikan. Posisi, jenis dan jumlah motor merupakan interpretasi. Empat motor statis dilengkapi penghalang sederhana. Tidak ada lalu lintas atau pengendara bergerak.
 
@@ -53,10 +53,10 @@ Mode publik bertanda **Rekonstruksi · Perkiraan**. Tabel [cakupan Google Maps P
 
 | Lapisan | Data yang dipakai | Keterbatasan |
 | --- | --- | --- |
-| Jalan | Garis OSM di [area.json](src/area.json) dan [outer.json](src/outer.json), termasuk latar hingga 575 m | Dua ruas 626809218 dan 626856505 membentuk jalur utama. Gang 926145817 berakhir sekitar 105 m dari pin. Lebar diperkirakan 2,75–4,5 m. Pada 791331063 satu titik berimpit dengan sudut bangunan 850987561. Jalur visual dan minimap melengkung hingga sekitar 2,5 m ke selatan di sekitar titik ini untuk menjaga akses. Poligon dan jalur sumber tetap tersedia. |
-| Bangunan | 393 tapak OSM termasuk latar, 288 pusat persegi panjang dalam 500 m | Minimap memakai poligon sumber. Bentuk 3D mengikuti persegi panjang berorientasi luas minimum. Ada sudut yang disederhanakan. Jumlah bangunan di lapangan bisa berbeda. |
+| Jalan | Garis OSM di [area.json](src/area.json) dan [outer.json](src/outer.json), termasuk latar hingga 575 m | Dua ruas 626809218 dan 626856505 membentuk jalur utama. Gang 926145817 berakhir sekitar 105 m dari pin. Lebar perkiraan gang barat 2,48 m, jalan utama 3,55 m dan ruas lainnya 2,75–4,5 m. Angka ini tanpa bahu tanah. Pada 791331063 satu titik berimpit dengan sudut bangunan 850987561. Jalur visual dan minimap melengkung hingga sekitar 2,5 m ke selatan di sekitar titik ini untuk menjaga akses. Poligon dan jalur sumber tetap tersedia. |
+| Bangunan | 393 tapak OSM termasuk latar, 288 pusat persegi panjang dalam 500 m | Minimap memakai poligon sumber. 65 bentuk tak beraturan memakai garis poligon untuk dinding dan tabrakan, 40 di antaranya berpusat di dalam radius. Lima tapak lain mendapat bentuk khusus. Sisa 323 memakai persegi panjang berorientasi dan variasi teras. Jumlah bangunan di lapangan bisa berbeda. |
 | Ketinggian | Relief Copernicus GLO-30. Kisi 49 × 49 pada interval 32 m, dihaluskan dan diinterpolasi menjadi jaring segitiga setiap 4 m. Selisih tinggi dalam lingkaran kira-kira 47,65 m. | Model permukaan sekitar 30 m per sampel dapat mencakup atap atau vegetasi. Tinggi absolut perkerasan dan undakan belum disurvei. |
-| Tampilan | Rumah, teras, talud, sekolah, papan, motor parkir, tanaman, sawah dan langit dibuat secara artistik. Garis bukit diperkirakan dari tiga rentang jarak Copernicus. | Fasad, penempatan tanaman, objek, tinggi, warna, cahaya dan latar merupakan interpretasi. Tidak ada klaim kecocokan foto atau inventaris usaha terkini. |
+| Tampilan | Rumah, teras, talud, selokan, motor parkir, tanaman, sawah dan langit dibuat secara artistik. Garis bukit diperkirakan dari tiga rentang jarak Copernicus. | Fasad, penempatan tanaman, objek, tinggi, warna, cahaya dan latar merupakan interpretasi. Tidak ada klaim kecocokan foto atau inventaris usaha terkini. |
 | Foto 360° | Pembanding menampilkan sematan Google Maps terpisah. Menu juga menyediakan tautan untuk melihat lokasi karakter di Google Maps | Tanggal panorama terdekat dapat berbeda. Foto tidak menjadi model, tekstur, permukaan pijak, atau sumber tumbukan. Batas radius hanya berlaku dalam aplikasi. |
 | Citra satelit dan mesh Google | Tidak ada dalam build publik | Citra satelit berupa gambar permukaan. Untuk bangunan bergeometri dibutuhkan model 3D atau sumber survei. |
 
@@ -99,7 +99,9 @@ Build memeriksa TypeScript dan membuat ulang `docs/`. Gunakan HTTP atau HTTPS ag
 - [src/geo.ts](src/geo.ts) mengubah derajat ke meter dengan jari-jari kelengkungan WGS84 pada lintang pin. Satu unit lokal mewakili satu meter. X ke timur, Y ke atas, Z ke selatan. Jarak memakai `hypot(x,z)`. Proyeksi linier lokal hanya dimaksudkan untuk area kecil.
 - [src/controller.ts](src/controller.ts) memisahkan gerak, gravitasi, tumbukan dan kamera dari tampilan. Setiap langkah dibagi menjadi interval maksimum 1/90 detik. Masukan diagonal dinormalisasi. Kandidat posisi dibatasi ke cakram, diperiksa ulang sebelum diterima, dan dapat bergeser sepanjang penghalang. Gangguan koordinat atau ketinggian dipulihkan ke posisi aman terakhir.
 - [src/surface.ts](src/surface.ts) memakai sampel relatif dalam [relief.json](src/relief.json). Tanah visual dan navigasi memakai diagonal segitiga yang sama dengan penyesuaian sentimeter untuk jalan dan bahu. Kerapatan jaring 4 m adalah hasil interpolasi. Elevasi sumber berskala sekitar 30 m. Tiga lapis cakrawala dihitung dari pin setiap 0,5° pada jarak 0,68–2,2 km, 2,2–6 km, dan 6–26,5 km. Siluet mengikuti kamera dan tidak menyimulasikan paralaks lokal.
-- Fondasi menyesuaikan lereng dan atap tetap mendatar di sepanjang bubungan. Posisi awal ditahan hingga permukaan dan model siap. Collider berbentuk kotak berorientasi dengan jarak aman 33 cm. Ada penghalang untuk rumah, teras, pagar, tiang, motor dan sebagian batang pohon. Tata letak dapat memblokir sudut kosong. Daun, rumput, kabel, sebagian ornamen dan kontur kecil tidak memiliki benturan presisi. Kamera memeriksa lintasan dari badan, memendek di dekat dinding lalu kembali perlahan. Karakter disembunyikan sementara bila kamera terlalu dekat.
+- [src/section.ts](src/section.ts) menambahkan profil lokal perkiraan di 66 sel medan yang dipecah menjadi interval 25 cm. Kedalaman rancangan selokan gang hingga 30 cm, saluran sejajar jalan utama hingga 21,5 cm dan kenaikan halaman hingga 93 cm. Interpolasi puncak jalan diuji terpisah. Model tidak mensimulasikan aliran air.
+- [src/houses.js](src/houses.js) berisi volume khusus. [src/outline.js](src/outline.js) dan [src/footprint.ts](src/footprint.ts) memakai semua titik bila tapak punya lebih dari empat sudut atau kehilangan area sekurang-kurangnya 4% terhadap kotak pembungkusnya. Tinggi atap poligon ditaksir berdasarkan jarak dari tepi. Bagian terbuka di samping rumah merah memakai dua volume terpisah.
+- Fondasi mengikuti lereng. Posisi awal ditahan hingga permukaan dan model siap. Penghalang memakai kotak berorientasi atau uji titik terhadap poligon dengan radius karakter 33 cm. Ada penghalang untuk rumah, teras, pagar, tiang, motor dan sebagian batang pohon. Tata letak dapat memblokir sudut kosong. Daun, rumput, kabel, sebagian ornamen dan kontur kecil tidak memiliki benturan presisi. Kamera memeriksa lintasan dari badan, memendek di dekat dinding lalu kembali perlahan. Karakter disembunyikan sementara bila kamera terlalu dekat.
 - [src/world.ts](src/world.ts), [src/avatar.ts](src/avatar.ts), [src/tiles.ts](src/tiles.ts) menggunakan **Three.js** sebagai renderer utama agar kamera, GLB, geometri rekonstruksi serta dukungan 3D Tiles dapat memakai koordinat lokal dan satu konteks WebGL. Plugin 3D Tiles dimuat secara dinamis. `src/cpu.js` adalah jalur cadangan Canvas untuk geometri Three.js pada browser tanpa WebGL atau dengan GPU emulasi yang dikenali.
 - `src/terrain.js`, `buildings.js`, `garden.js`, `vehicles.js`, `kit.js` membentuk lingkungan secara deterministik. Geometri statis digabung per wilayah dan material. Detail jauh dikurangi. Resolusi gerak adaptif paling rendah pada jalur CPU dan kembali tajam setelah diam. WebGL memakai peta bayangan statis berukuran 768, 1024 atau 2048 piksel per sisi. Kanopi memakai cabang 3D dan tekstur daun pada beberapa bidang bersilangan. Rumput dan semak menggunakan teknik serupa. Pengulangan tanaman dan tepi bidang bisa terlihat dari dekat. Bayangan karakter adalah proyeksi sederhana.
 - [src/atmosphere.js](src/atmosphere.js), [src/climate.ts](src/climate.ts) dan [src/panel.ts](src/panel.ts) mengatur pencahayaan, atmosfer, efek hujan dan jam. Pada WebGL, [showers.js](src/showers.js) menempatkan hujan dalam ruang sekitar kamera dengan uji kedalaman. Riak mengikuti koordinat material jalan. Volume tidak mendeteksi semua kanopi atau emperan sebagai peneduh. Jalur CPU memakai lapisan layar, sehingga percikan dapat melintas di depan objek. Gerak daun di WebGL menggunakan shader. Material aspal memadukan albedo, normal, kekasaran, tambalan dan pola genangan. Pada WebGL Sedang dan Tinggi, [reflections.js](src/reflections.js) mencerminkan sebagian lingkungan terhadap bidang singgung lokal jalan dengan resolusi dan laju terbatas. Kualitas Rendah, resolusi adaptif yang turun dan jalur CPU memakai pendekatan lebih ringan. Pantulan tidak mencakup semua objek.
