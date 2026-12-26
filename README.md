@@ -1,6 +1,6 @@
 # Pageraji Senja · radius 500 m
 
-**[Baca panduan versi terbaru](BACA-DULU.md)** sebelum menjalankan atau mengunggah proyek. HTML dan aset memuat kedua foto referensi karakter. Tangkapan layar lama belum memuat revisi ini.
+**[Baca panduan versi terbaru](BACA-DULU.md)** sebelum menjalankan atau mengunggah proyek. Versi publik memakai karakter 3D generik tanpa foto referensi. Tangkapan layar lama merupakan arsip.
 
 **[Pembaruan Jl. Gedong Papak dan sumber survei 2024–2025](BACA-DULU.md)** · Pilih Senja di Gedong Papak di beranda untuk memulai adegan menyeberang dengan suara. Ketuk layar untuk langsung mengendalikan karakter.
 
@@ -15,7 +15,7 @@ Titik tumbuh mengikuti koordinat dunia. Detail dekat dibuat bertahap dalam petak
 
 ## Pencahayaan dan aktivitas
 
-Buka Pengaturan untuk mengubah **Cahaya alami** dan **Aktivitas desa**. Coba suasana pagi di gang, sore setelah hujan di toko simpang, serta malam cerah. Tekan speaker untuk mendengar suara yang mengikuti situasi. Versi mandiri memakai aset lokal, termasuk dua foto wajah dan audio suasana sintetis. Baca catatan privasi di [panduan](BACA-DULU.md) sebelum menerbitkan salinan.
+Buka Pengaturan untuk mengubah **Cahaya alami** dan **Aktivitas desa**. Coba suasana pagi di gang, sore setelah hujan di toko simpang, serta malam cerah. Tekan speaker untuk mendengar suara yang mengikuti situasi. Versi mandiri memakai aset lokal, dengan karakter 3D generik tanpa foto pribadi. Baca [panduan](BACA-DULU.md) untuk detail.
 
 ## Bentuk lingkungan sekitar simpang
 
@@ -35,7 +35,7 @@ Fokus pemodelan manual ada di mulut gang dan deretan rumah di sebelah timur Jl. 
 
 Tekan **V** atau ketuk **FPP** di kiri atas saat bermain. Posisi dan arah tetap sama. Coba berjalan di gang, lalu pilih **Jalur timur** pada minimap untuk melihat kebun dan garis bukit. Tekan sekali lagi untuk melihat karakter dari belakang.
 
-Kamera orang pertama berada 1,635 m di atas pijakan. Gerakan kepala kecil mengikuti kecepatan dan berhenti jika pengaturan sistem mengurangi gerakan. Dalam mode ini zoom mengubah sudut pandang. Kamera orang ketiga memakai jarak yang dapat disetel. Model karakter setinggi kira-kira 1,75 m memiliki kaus putih, celana gelap dan rambut panjang beraksen perak. Kemiringan telapak mengikuti bidang tanah setempat dengan penyeimbang tubuh bagian atas.
+Kamera orang pertama berada 1,635 m di atas pijakan. Gerakan kepala kecil mengikuti kecepatan dan berhenti jika pengaturan sistem mengurangi gerakan. Dalam mode ini zoom mengubah sudut pandang. Kamera orang ketiga memakai jarak yang dapat disetel. Model karakter setinggi kira-kira 1,75 m memiliki kaus putih, celana gelap dan topi dan rambut pendek. Kemiringan telapak mengikuti bidang tanah setempat dengan penyeimbang tubuh bagian atas.
 
 ## Waktu, cuaca dan peta
 

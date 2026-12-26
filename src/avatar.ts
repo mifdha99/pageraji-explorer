@@ -1,6 +1,5 @@
 import { locomotion } from './locomotion';
 import { bicycle } from './bicycle.js';
-import { portrait } from './portrait.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assets, settings } from './config';
@@ -19,7 +18,6 @@ export async function avatar() {
       mixer = new T.AnimationMixer(model);
     const head=model.getObjectByName('Head')!;
     const pedestrian=model.clone(true);
-    const hair=portrait(head);
     const bike=bicycle(model);
     const poseBody=locomotion(model);
     const cloth = imageMap('kain');
@@ -217,7 +215,6 @@ export async function avatar() {
       head.rotateY(-.085*turn);
       if(p.riding!==bike.vehicle.visible)previous=-1;
       bike.animate(p,dt);
-      hair(p.riding?p.pedalPhase:stride*Math.PI*2,move,daylight,p.portrait);
       project();
     }
     return {

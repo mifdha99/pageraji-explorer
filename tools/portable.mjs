@@ -3,7 +3,8 @@ import { readFileSync as read, writeFileSync, readdirSync } from 'node:fs';
 const load = p => read(p,'utf8');
 const data = (p,type) => 'data:'+type+';base64,'+read(p).toString('base64');
 const dir='public/assets/';
-const files=readdirSync(dir);
+// Never embed portrait source assets, even if accidentally copied into the asset folder.
+const files=readdirSync(dir).filter(s=>!['wajah.webp','profil.webp'].includes(s.toLowerCase()));
 const textures=Object.fromEntries(files.filter(s=>s.endsWith('.webp')).map(s=>[s.slice(0,-5), data(dir+s,'image/webp')]));
 const asset=data(dir+'penjelajah.glb','model/gltf-binary');
 const result=await build({entryPoints:['src/main.ts'],bundle:true,minify:true,write:false,

@@ -38,13 +38,13 @@ Proses grafis memakai shader WebGL dan filter Canvas buatan khusus. Build ini be
 
 ## Karakter dan sepeda
 
-- Ketuk ikon wajah di sebelah tombol FPP atau TPP untuk memeriksa karakter. Geser untuk memutar kamera. Dua foto diproyeksikan ke kepala 3D. Bentuk rambut bagian belakang, tubuh dan proporsi merupakan interpretasi.
+- Ketuk ikon wajah di sebelah tombol FPP atau TPP untuk memeriksa karakter. Geser untuk memutar kamera. Karakter biasa dibuat dari geometri 3D tanpa foto pribadi.
 - Ketuk **Sepeda**, dorong joystick ke atas untuk mengayuh, belokkan ke samping, lalu tarik ke bawah untuk rem. Lepaskan untuk meluncur. Ketuk **Cepat** untuk menambah kecepatan atau **Turun** untuk berjalan.
 - Di komputer tekan **C** untuk wajah, **B** untuk naik atau turun, **W** untuk kayuh, **A/D** untuk belok, **S** untuk rem, **Shift** untuk cepat dan **R** untuk kembali ke awal.
 - Animasi mengikuti jarak tempuh. Saat bersepeda, tangan mengikuti setang dan kaki mengikuti pedal. Gerakan dirancang khusus untuk versi web ini.
 - Selokan terbuka, air, penutup beton dan kisi besi mengikuti tepi jalan. Jalur ini memuat lereng kebun, bahu berkerikil dan perkerasan yang sedikit lebih tinggi di tengah. Kebun diisi pohon, pisang, kelapa dan semak. Bagian belakang rumah tetap sederhana.
 
-**Privasi** — Kedua foto referensi tersimpan dalam HTML serta folder aset sumber dan web sebagai `wajah.webp` dan `profil.webp`. Orang yang memperoleh salinan bisa mengambil foto tersebut. Pertimbangkan hal ini sebelum membagikan proyek atau menerbitkan situs.
+**Privasi** — Versi publik terbaru menggunakan avatar generik dan tidak menyertakan foto referensi. Salinan versi sebelumnya dan riwayat Git tidak otomatis berubah.
 
 ## Sumber dan ketelitian
 
@@ -60,7 +60,7 @@ Versi ini memperbarui model, tanpa menyatakan bahwa ada survei lapangan 2026. Do
 Pembaruan Pageraji Senja berbasis mifdha99/pageraji-explorer pada c93c781.
 Folder `docs` memuat game utama serta dua varian terpisah di `docs/geo100` dan `docs/geo100-cinema`. Untuk pengembangan gunakan `npm ci` dan `npm run dev`. Uji dengan `npm test`. Jalankan `npm run build` untuk memperbarui game utama dan `node tools/portable.mjs Pageraji-Rekam.html` untuk membuat HTML mandiri.
 
-Lihat src/portrait.js untuk wajah, src/bicycle.js untuk sepeda, src/section.ts dan src/drainage.js untuk penampang jalan, src/gedong.js untuk detail ruas dan src/radar.ts untuk tujuan peta. Informasi hasil uji lama dan gambar di PENGUJIAN.md serta screenshots adalah arsip proyek awal. Atribusi, lisensi, dan penjelasan data dasar ada di README.md.
+Lihat tools/make-avatar.mjs untuk kepala generik, src/bicycle.js untuk sepeda, src/section.ts dan src/drainage.js untuk penampang jalan, src/gedong.js untuk detail ruas dan src/radar.ts untuk tujuan peta. Informasi hasil uji lama dan gambar di PENGUJIAN.md serta screenshots adalah arsip proyek awal. Atribusi, lisensi, dan penjelasan data dasar ada di README.md.
 
 
 ## Berkas penting
