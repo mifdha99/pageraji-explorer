@@ -6,11 +6,11 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
-    <title>Pageraji Explorer · Survei 2025 · Gedong Papak · 500 m</title>
+    <title>Pageraji Explorer · Pageraji, Logawa &amp; Gunung Slamet</title>
     <meta name="theme-color" content="#101e20" />
     <meta
       name="description"
-      content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 500 meter. Susuri gang dan jalan utama dengan berjalan atau bersepeda. Atur jam dan cuaca untuk melihat perubahan suasana desa."
+      content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 500 meter. Susuri jalan desa, tepi Kali Logawa dan lereng Slamet dalam satu peta. Atur jam dan cuaca untuk melihat perubahan suasana desa."
     />
     <link rel="icon" href="./icon.svg" />
     <link rel="stylesheet" href="./src/style.css" />
@@ -91,7 +91,7 @@
         </p>
         <h1>Pageraji<span>.</span></h1>
         <p class="subtitle">
-          <span class="source">Rekonstruksi · Perkiraan</span><i></i>Radius <span class="radius"></span>
+          Kali Logawa<i></i>Gunung Slamet
         </p>
       </div>
       <div id="launch">
@@ -100,7 +100,7 @@
         </button>
         <button hidden id="route85">Senja di Gedong Papak <span>▷</span></button>
         <button id="beginFilm" disabled><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg>Survei &amp; sinematik</button>
-        <div class="expLinks"><a href="?alam=logawa">≈ Kali Logawa</a><a href="?alam=slamet">△ Daki Slamet</a></div>
+        <button class="trekStart" id="trekStart" disabled>Jalan otomatis ke puncak <span>↗</span></button>
         <div id="loading" role="status">Memulai mesin 3D…</div>
       </div>
       <div class="hints">
@@ -156,8 +156,19 @@
           <canvas id="map" width="512" height="512" aria-label="Minimap posisi, utara di atas"></canvas
           ><b>U</b><span>⤢</span>
         </button>
-        <div class="range"><span id="meters"></span> / <span class="radius"></span></div>
+        <div class="range"><span id="meters"></span> dari pusat</div>
         <output id="destination" hidden></output>
+      </div>
+      <div id="hikeBar" hidden>
+        <button id="goTrip" type="button">▷ Jalan otomatis</button><button id="trekPanel" aria-label="Rute dan panorama">Rute <span>⌃</span></button>
+      </div>
+      <div id="routeSheet" hidden>
+        <div class="tripLine"><strong id="tripStop"></strong><button id="closeSheet" aria-label="Tutup rute">✕</button></div>
+        <p id="tripDesc"></p>
+        <input type="range" id="meter" aria-label="Pilih posisi di jalur permainan" min="0" max="10000">
+        <div id="postList"></div>
+        <div class="tripLine tripActions"><button id="inbound">Ke desa</button><button id="drone" aria-pressed="false">Panorama</button><button id="recordTrip">● Rekam</button><a id="downloadTrip" hidden>Unduh</a></div>
+        <small>Jalur simulasi · Jarak dipadatkan · Pilih pos untuk lompat langsung</small>
       </div>
       <div id="edge" hidden>Batas area eksplorasi</div>
       <div class="touch" id="stick" aria-label="Joystick gerak"><svg viewBox="0 0 24 24"><path d="m5 16 7-6 7 6M5 10l7-6 7 6"/></svg><div id="knob"></div></div>
@@ -219,12 +230,12 @@
           <svg><use href="#i-close" /></svg>
         </button>
       </form>
-      <p class="overline">PAGERAJI · RADIUS <span class="radius"></span></p>
-      <h2 id="mapTitle">Peta Pageraji</h2>
+      <p class="overline">PAGERAJI · LOGAWA · SLAMET</p>
+      <h2 id="mapTitle">Peta perjalanan</h2>
       <div id="mapWrapper">
         <canvas id="largeMap" width="810" height="810" aria-label="Peta area, utara di atas"></canvas><b>U</b>
       </div>
-      <p class="legend85">Lingkar hijau · 100 m &nbsp; / &nbsp; Garis jingga · <a href="https://pageraji.desa.id/peta" target="_blank" rel="noopener">batas indikatif desa ↗</a></p><div class="pinInfo"><span id="pinLabel">Ketuk peta untuk menandai tujuan.</span><button id="unpin" hidden>Hapus</button></div>
+      <p class="legend85">Kuning · Jalur ke puncak &nbsp; / &nbsp; Hijau · 100 m &nbsp; / &nbsp; Garis jingga · <a href="https://pageraji.desa.id/peta" target="_blank" rel="noopener">batas indikatif desa ↗</a></p><div class="pinInfo"><span id="pinLabel">Ketuk peta untuk menandai tujuan.</span><button id="unpin" hidden>Hapus</button></div>
       <div id="places" class="choices"></div>
       <p class="guide">Pilih nama tempat untuk langsung berpindah. Penanda menunjukkan arah dan jarak lurus dari posisimu.</p>
       <p class="mapCredit">© OpenStreetMap contributors</p>
@@ -241,7 +252,7 @@
         Waktu &amp; cuaca <svg><use href="#i-arrow" /></svg>
       </button>
       <button class="linkRow" id="studioMenu" disabled>Survei &amp; sinematik ↗</button>
-      <div class="expLinks"><a href="?alam=logawa">≈ Kali Logawa</a><a href="?alam=slamet">△ Daki Slamet</a></div>
+      <button class="linkRow playing" id="trailMenu">Rute desa ke puncak ↗</button>
       <button class="linkRow playing" id="mapMenu">
         Peta &amp; pindah lokasi <svg><use href="#i-arrow" /></svg>
       </button>
@@ -274,7 +285,7 @@
       <details id="info">
         <summary>Data lokasi dan batas akurasi</summary>
         <p id="accuracy">
-          Rekonstruksi memakai jalan dan 393 tapak bangunan dari OpenStreetMap, termasuk latar di luar radius
+          Rute kuning menuju Logawa dan Slamet memakai jarak dan ketinggian permainan. Jalur luar desa, jembatan, serta batu merupakan ilustrasi. Rekonstruksi memakai jalan dan 393 tapak bangunan dari OpenStreetMap, termasuk latar di luar radius
           500 m. Satu ruas di timur digeser sekitar 2,5 m agar dapat dilalui. Lima bangunan di sekitar simpang
           ditata khusus dengan acuan visual Juni 2015. Dinding 65 bangunan mengikuti poligon yang tidak
           beraturan. Fasad, tinggi, talud, selokan, vegetasi dan kendaraan masih perkiraan. Fasad Toko GP dan rumah hijau diperkirakan dari survei. Barang dagangan, pergerakan motor, hewan dan suara merupakan ilustrasi. Lebar model gang

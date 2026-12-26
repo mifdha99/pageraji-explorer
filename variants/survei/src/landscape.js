@@ -1,5 +1,5 @@
 // Renderable and editable geometry shared by the web player and Blender.
-// Each area is its own local coordinate system. The track, boulders, width,
+// Batches are authored relative to local anchors. The track, boulders, width,
 // vegetation and bridge are illustrative and excluded from survey geometry.
 import * as T from 'three';
 import {altitude,clamp,lerp,waterY,riverX,riverTrail,ridgeX,bankY,width,elevation,makeTrail} from './paths.js';
@@ -9,7 +9,7 @@ const {cos,sin,hypot,PI}=Math, tau=2*PI;
 const color=(s,k=1)=>new T.Color(s).multiplyScalar(k).toArray();
 const add=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k);
 const mix=(a,b,k)=>a.map((v,i)=>lerp(v,b[i],k));
-export function landscape(river){
+export function landscape(river,joined=false){
  const trail=makeTrail(river),all=new Map(),out=[];
  let seed=river?5214:2629;
  const rand=(a=0,b=1)=>a+(b-a)*((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -105,6 +105,7 @@ export function landscape(river){
    for(let j=0;j<760;j++){
     const z=rand(-350,130),off=rand(1,42),x=riverX(z)+side*(width(z)+off);
     if(Math.abs(x-riverTrail(z))<2.15||Math.abs(z)<2.4)continue;
+    if(joined&&side<0&&(z<-220&&z>-321 || x<-22&&Math.abs(z)<6))continue;
     const y=bankY(x,z),type=rand();
     if(off<5||type<.26){sprig(x,y-.21,z,rand(.93,3.1),rand()>.16?5:6);continue}
     const h=rand(5.7,14.6)*Math.min(1,.44+off/14);
@@ -155,8 +156,8 @@ export function landscape(river){
    }
    for(const y of [2.74,3.28,3.80]){
     const r=y<3?.165:y<3.4?.031:.067;
-    rod([s<0&&y>3?-19.46:-24,y,s*1.32],[24,y,s*1.32],r,r,wood);
-    if(s<0&&y>3)rod([-24,y,-1.32],[-22.31,y,-1.32],r,r,wood);
+    rod([s<0&&y>3?-20.84:-24,y,s*1.32],[24,y,s*1.32],r,r,wood);
+    if(s<0&&y>3)rod([-24,y,-1.32],[-23.74,y,-1.32],r,r,wood);
    }
   }
   grid(soil,[-1.15,0,1.15],range(-1.29,-12.6,36),(u,z)=>{
@@ -171,7 +172,7 @@ export function landscape(river){
     if(j%3===1&&y<.15)rod(p(j),add(p(j),[0,.83,0]),.069,.064,color('#f2cca4'));
    }
   }
-  out.push({name:'skyline',part:'Slamet',g:skyline(true).geometry});
+  if(!joined)out.push({name:'skyline',part:'Slamet',g:skyline(true).geometry});
  }else{
   const offsets=[...range(-540,-16,66),...range(-15,-3,12),...range(-2.5,2.5,10),...range(3,15,12),...range(16,540,66)];
   const rows=[...range(-420,-6,70),...range(-5,358,484),...range(360,420,12)];
@@ -183,6 +184,7 @@ export function landscape(river){
    const noise=rand(-.14,.16)+.1*sin(x*2+z*3);
    return [[x,y+noise*d,z],c.map(t=>t*(1+noise*1.9)),x/4.25,z/4.25];
   });
+  if(!joined){
   const {half:n,heights:h,step}=region.overview;
   grid(batch('hills','Punggung'),range(-n,n,2*n),range(-n,n,2*n),(i,j)=>{
    const x=i*step/10,z=j*step/10,el=h[Math.round((j+n)*(2*n+1)+i+n)];
@@ -193,9 +195,10 @@ export function landscape(river){
    const r=941-60*k;
    return [[sin(a)*r,k===-1?-375:-48+68*k+20*sin(4*a)+5*cos(14*a),cos(a)*r],color('#638477'),a,k];
   });
+  }
   for(let i=0;i<1850;i++){
    const z=rand(-51,381),offset=rand(1.8,76)*(i%2?1:-1),x=ridgeX(z)+offset;
-   const el=altitude(x,z),y=elevation(x,z);if(z<13&&z>-7&&Math.abs(x)<10)continue;
+   const el=altitude(x,z),y=elevation(x,z);if((z<13&&z>-7&&Math.abs(x)<10)||(joined&&z>347&&Math.abs(offset)<26))continue;
    if(el<2670&&Math.abs(offset)>3&&i%2===0){
     const h=rand(2.4,9.3)*clamp((2830-el)/600,.45,1);
     sprig(x,y-.58,z,h,i%3?2:1,h*1.04,rand(.54,.91));

@@ -1,4 +1,6 @@
-import {landscape} from '../src/landscape';
+import {surroundings,localBatches} from '../src/range';
+import {hike} from '../src/geo';
+import {station} from '../src/trek';
 // Use the same meshes as the explorer, but split houses at OSM boundaries
 // before GPU batching. No avatar photos, music, Google layers or survey images.
 import {Scene} from 'three';
@@ -44,7 +46,7 @@ window.extract=async()=>{
   const tag=[12,14,15,16,28].includes(b.id)?'Interpretasi 2015':b.id===4?'Kandidat STA 1+100':'Estimasi';
   plots.push({...b,tag,area:Math.abs(area2(b.points))/2,d,elevation:regionalHeight(b.x,b.z)});
  }
- seedForLayer(71979);ground(scene);take('01 • Medan dan jalan');
+ seedForLayer(71979);ground(scene);take('01 • Medan dan jalan',undefined,880);
  seedForLayer(10876);drainage();take('02 • Saluran');
  vergeDetails();take('19 • Detail koridor','Ruas 85');
  roadMargins();take('18 • Tepi dan akses','Ambang, bahu dan akses');
@@ -79,20 +81,30 @@ window.extract=async()=>{
   }
   if(plant.ix.length)items.push({group:'16 • Rumput 3D',key:String(block),name:'leaf',g:plant.geometry()});
  }
- // Separate coordinates and collections. Never add scenery to village collision tests.
- const trips=[];
- for(const river of [true,false]){
-  const {out,trail}=landscape(river);
-  const group=river?'20 • Kali Logawa':'21 • Gunung Slamet';
+ // Common transforms, including every stretch between the former scenes.
+ for(const [group,out] of [['20 • Kali Logawa',localBatches(true)],['21 • Gunung Slamet',localBatches(false)],['22 • Jalan penghubung',surroundings()]]){
   for(const {g,name,part} of out)items.push({group,key:part,name,g});
-  const keys=Array.from({length:161},(_,i)=>{
-    const m=i/160*trail.len,p=trail.pose(m),k=Math.max(0,(m-trail.len+12)/12);
-    const heading=river?(m<19?.075:p.yaw+.51):p.yaw*(1-k)+3.31*k;
-    const tilt=river?-.107:(p.tilt*.68+.064)*(1-k)-k*.124;
-    return {x:p.x,y:p.y+1.74,z:p.z,heading:heading*180/Math.PI,tilt:tilt*180/Math.PI,fov:57};
-  });
-  trips.push({group,keys,points:trail.pts.map(p=>[p.x,-p.z,p.y+.14])});
  }
+ const points=[],keys=[];
+ let last=0;
+ const count=Math.ceil(hike.len/.5);
+ for(let i=0;i<=count;i++){
+   const d=i/count*hike.len,p=hike.at(d),b=hike.at(d+3),a=hike.at(d-1);
+   const y=groundY(p.x,p.z),dy=groundY(b.x,b.z)-groundY(a.x,a.z);
+   let hd=Math.atan2(b.x-a.x,a.z-b.z);
+   hd=last+Math.atan2(Math.sin(hd-last),Math.cos(hd-last));last=hd;
+   points.push([p.x,-p.z,y+.11]);
+   keys.push({...p,y:y+1.68,heading:hd*180/Math.PI,tilt:Math.atan2(dy,Math.hypot(b.x-a.x,b.z-a.z))*41-2,fov:63});
+ }
+ function snap(p,lift=0){
+  return {x:p.x,z:p.z,y:groundY(p.x,p.z)+1.68+lift,heading:p.yaw*180/Math.PI,tilt:-p.pitch*180/Math.PI,fov:53};
+ }
+ const views=[
+   snap({x:mainX(50)-1.31,z:50,yaw:.268,pitch:-.108}),
+   snap(station('logawa',0)),snap(station('slamet',4)),
+   {x:722,z:127,y:8,heading:16,tilt:-33,fov:57},
+   {x:162,z:-701,y:542,heading:32,tilt:-27,fov:55}];
+ const trips={points,keys,views,markers:hike.stops.map(s=>[s.name,1+Math.round(s.d/hike.len*count)*3])};
  await Promise.all(textureLoads);
  if(textureErrors.length)throw Error(textureErrors.join(','));
  for(const {name} of items){

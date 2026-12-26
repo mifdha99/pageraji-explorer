@@ -1,44 +1,54 @@
+// Single-page traversal smoke test. The movement tests in trek.test.ts run
+// both full journeys without seeking. This one samples live UI controls.
 import {chromium} from 'playwright';
-import {mkdirSync,writeFileSync} from 'node:fs';
+import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
-const out=process.env.CAPTURES||'../../../hill/shot';
-mkdirSync(out,{recursive:true});
-const br=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage','--no-sandbox']});
+const dir=process.env.CAPTURES||'../../../checks/trek';
+mkdirSync(dir,{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
 try{
- const page=await br.newPage({viewport:{width:960,height:540}});
+ const page=await browser.newPage({viewport:{width:960,height:540},acceptDownloads:true});
  const errors=[];
- page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack.slice(0,610))});
- page.on('console',c=>{if(c.type()==='error')errors.push(c.text());console.log(c.type(),c.text().slice(0,960))});
- page.on('response',r=>{if(r.status()>399)console.log(r.url().slice(0,164),r.status())});
+ page.setDefaultTimeout(120000);
+ page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack?.slice(0,400))});
+ page.on('console',m=>{if(m.type()==='error'){console.log(m.text().slice(0,210));errors.push(m.text())}});
+ const root=process.env.STATIC_DIR;
+ if(root)await page.route('http://localhost/**',r=>r.fulfill({path:root+new URL(r.request().url()).pathname.replace(/\/$/,'/index.html')}));
+ const url=(process.env.URL||'http://localhost/survei/')+'?rute=desa&jam=0';
+ await page.goto(url);
+ await page.waitForSelector('#hikeBar:visible');
+ const canvas=await page.locator('#view').elementHandle();
  const tick=(n=2)=>page.evaluate(async n=>{for(let j=0;j<n;j++)await new Promise(requestAnimationFrame)},n);
- const base=process.env.URL||'http://127.0.0.1:8374/survei/';
- for(const id of ['logawa','slamet']){
-  await page.setViewportSize({width:960,height:540});await page.goto(base+'?alam='+id);
-  await page.waitForSelector('#tripDock[data-ready="1"],.expError',{timeout:55000});await tick(2);
-  assert.equal(await page.locator('.expError').count(),0);
-  const capture=async key=>{await tick();const jpg=await page.evaluate(()=>document.querySelector('#view').toDataURL('image/jpeg',.94));
-    writeFileSync(out+'/'+id+key+'.jpg',Buffer.from(jpg.split(',')[1],'base64'));console.log(id,key,await page.locator('#tripDesc').textContent())};
-  for(const i of [0,1,2,3,4]){
-    await page.locator('#postList button').nth(i).evaluate(a=>a.click());
-    await capture(i);
-  }
-  await page.locator('#drone').evaluate(a=>a.click());await capture('air');
-  await page.locator('#drone').evaluate(a=>a.click());
-  await page.locator('#postList button').nth(1).evaluate(a=>a.click());
-  await page.locator('#cameraMode').evaluate(a=>a.click());
-  await page.selectOption('#sun',{index:2});await capture('follow');
-  await page.setViewportSize({width:390,height:844});await tick();
-  await page.screenshot({path:out+'/'+id+'-phone.jpg',quality:88});
-  await page.locator('#goTrip').evaluate(a=>a.click());const val=await page.locator('#meter').inputValue();await tick(4);
-  assert.ok(+await page.locator('#meter').inputValue()>+val);
-  await page.locator('#goTrip').evaluate(a=>a.click());
-  if(process.env.REC){
-   await page.locator('#recordTrip').evaluate(a=>a.click());await tick(12);
-   await page.locator('#recordTrip').evaluate(a=>a.click());
-   await page.waitForSelector('#downloadTrip:visible');
-   const [file]=await Promise.all([page.waitForEvent('download'),page.click('#downloadTrip')]);
-   await file.saveAs(out+'/'+file.suggestedFilename());
-  }
+ const shot=async name=>{
+   await tick();await page.screenshot({path:dir+'/'+name+'.jpg',quality:92});
+   console.log(name,await page.locator('#street').textContent(),await page.getAttribute('#hikeBar','data-metres'));
+   assert(await canvas.evaluate(c=>c===document.getElementById('view')));
+   assert.equal(page.url(),url);
+ };
+ const click=id=>page.locator(id).evaluate(b=>b.click());
+ await shot('desa');
+ await click('#visibility');await shot('bersih');await page.keyboard.press('h');
+ await click('#goTrip');await tick(9);
+ assert(Number(await page.getAttribute('#hikeBar','data-metres'))>0);
+ await click('#goTrip');
+ await page.setViewportSize({width:390,height:844});await shot('hp');
+ await click('#locate');await shot('peta');await page.evaluate(()=>document.querySelector('#travel').close());
+ await click('#trekPanel');await shot('rute');
+ await click('#postList button:nth-child(2)');await shot('jembatan');
+ await click('#goTrip');await tick(5);assert.equal(await page.getAttribute('#goTrip','aria-pressed'),'true');
+ await click('#goTrip');await page.setViewportSize({width:850,height:450});
+ await click('#trekPanel');await click('#drone');await shot('sungai');
+ await click('#pov');
+ for(const [i,label] of [[5,'jeram'],[7,'lereng'],[9,'punggung'],[11,'puncak']]){
+   await click('#trekPanel');await click('#postList button:nth-child('+i+')');await shot(label);
  }
+ if(process.env.REC){
+  await click('#trekPanel');await click('#recordTrip');await tick(10);
+  await click('#trekPanel');await click('#recordTrip');await page.waitForSelector('#downloadTrip:visible');
+  const [download]=await Promise.all([page.waitForEvent('download'),click('#downloadTrip')]);
+  await download.saveAs(dir+'/'+download.suggestedFilename());
+  await click('#closeSheet');
+ }
+ await click('#reset');await shot('kembali');
  assert.deepEqual(errors,[]);console.log('OK');
-}finally{await br.close()}
+}finally{await browser.close()}

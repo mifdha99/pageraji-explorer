@@ -22,6 +22,7 @@ function windShader(shader) {
       '.59 + .31 * abs(dot(geometryNormal,directLight.direction))',
     ),
   );
+  shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace('fogColor, fogFactor','fogColor * vec3(.72,.84,.86), fogFactor'));
   Object.assign(shader.uniforms, animated);
   shader.vertexShader =
     'uniform float seconds; uniform float strength;\n' +

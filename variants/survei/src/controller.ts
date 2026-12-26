@@ -1,3 +1,4 @@
+import {clearance} from './trek.js';
 import { settings } from './config';
 import {
   clamp,
@@ -5,7 +6,6 @@ import {
   dist,
   foliageLimit,
   groundY,
-  height,
   legal,
   obstacle,
   radius,
@@ -34,6 +34,10 @@ export class Explorer {
   vz = 0;
   vy = 0;
   active = false;
+  connected = false;
+  outside(x:number,z:number) {
+    return this.connected ? clearance(x,z)<-1e-6 : dist(x,z)>radius+1e-6;
+  }
   riding = false;
   steering = 0;
   cruise = 0;
@@ -47,7 +51,7 @@ export class Explorer {
   looking = false;
   get lookYaw() { return this.yaw + this.peekX; }
   get lookPitch() {
-    return clamp(this.pitch + this.peekY, this.firstPerson ? -1.15 : -.32, this.firstPerson ? 1.25 : .98);
+    return clamp(this.pitch + this.peekY, this.firstPerson ? -1.15 : this.connected ? -.64 : -.32, this.firstPerson ? 1.25 : .98);
   }
   glance(dx:number,dy:number) {
     if(this.portrait) return;
@@ -99,7 +103,7 @@ export class Explorer {
   bikeFits(x:number,z:number,a:number) {
     for(const v of [-.67,-.33,0,.33,.67]){
       const u=x+Math.sin(a)*v,w=z-Math.cos(a)*v;
-      if(obstacle(u,w,.29)||Math.hypot(u,w)>radius)return false;
+      if(obstacle(u,w,.29)||this.outside(u,w))return false;
     }
     return !obstacle(x,z);
   }
@@ -110,7 +114,7 @@ export class Explorer {
       const pedal=clamp(input.forward,0,1);
       this.steering=approach(this.steering,clamp(input.right,-1,1),8,h);
       const a=this.facing, s=Math.sin(a),c=-Math.cos(a);
-      const grade=(height(this.x+s*.5,this.z+c*.5)-height(this.x-s*.5,this.z-c*.5));
+      const grade=groundY(this.x+s*.5,this.z+c*.5)-groundY(this.x-s*.5,this.z-c*.5);
       const onRoad=roadDistance(this.x,this.z)<.18;
       const top=onRoad?(input.run?8.8:5.6):3.2;
       const force=pedal*(input.run?4:3.15) - this.cruise*(onRoad?.13:.61)
@@ -150,7 +154,7 @@ export class Explorer {
   switchView() {
     this.portrait = false;
     this.firstPerson = !this.firstPerson;
-    const pitch = clamp(this.pitch, this.firstPerson ? -1.15 : -0.19, this.firstPerson ? 1.25 : 0.92);
+    const pitch = clamp(this.pitch, this.firstPerson ? -1.15 : this.connected ? -.58 : -0.19, this.firstPerson ? 1.25 : 0.92);
     this.pitch = this.tilt = pitch;
   }
   eyePose(phase: number, strength: number) {
@@ -169,7 +173,7 @@ export class Explorer {
     return dist(this.x, this.z);
   }
   get nearEdge() {
-    return this.distance > radius - 6;
+    return this.connected ? clearance(this.x,this.z)<.13 : this.distance > radius - 6;
   }
   ready() {
     if (
@@ -185,10 +189,10 @@ export class Explorer {
   reset() {
     const active = this.active,
       recoveries = this.recoveries;
-    Object.assign(this, new Explorer(), { active, recoveries, firstPerson: this.firstPerson });
+    Object.assign(this, new Explorer(), { active, recoveries, connected:this.connected, firstPerson: this.firstPerson });
   }
   relocate({ x, z, yaw }: { x: number; z: number; yaw: number }) {
-    if (!this.active || dist(x, z) > radius || roadDistance(x, z) > -0.38 || obstacle(x, z, 0.45))
+    if (!this.active || this.outside(x,z) || (dist(x,z)<=radius && roadDistance(x, z) > -0.38) || obstacle(x, z, 0.45))
       return false;
     this.reset();
     this.x = x;
@@ -201,7 +205,7 @@ export class Explorer {
   private recover() {
     const [x, z] = this.last;
     this.reset();
-    if (Number.isFinite(x + z) && dist(x, z) <= radius && !obstacle(x, z)) {
+    if (Number.isFinite(x + z) && !this.outside(x,z) && !obstacle(x, z)) {
       this.x = x;
       this.z = z;
       this.y = groundY(x, z);
@@ -215,7 +219,7 @@ export class Explorer {
       return;
     }
     this.view += x;
-    this.tilt = clamp(this.tilt + y, this.firstPerson ? -1.15 : -0.19, this.firstPerson ? 1.25 : 0.92);
+    this.tilt = clamp(this.tilt + y, this.firstPerson ? -1.15 : this.connected ? -.58 : -0.19, this.firstPerson ? 1.25 : 0.92);
   }
   dolly(delta: number) {
     if(this.portrait) {
@@ -245,7 +249,7 @@ export class Explorer {
           input.right +
           input.forward,
       ) ||
-      this.distance > radius + 0.00001 ||
+      this.outside(this.x,this.z) ||
       obstacle(this.x, this.z) ||
       Math.abs(this.y - groundY(this.x, this.z)) > 2.5
     ) {
@@ -283,7 +287,7 @@ export class Explorer {
       const rate = this.airborne ? 2.6 : dx || dz ? motion.acceleration : 21;
       this.vx = approach(this.vx, dx, rate, h);
       this.vz = approach(this.vz, dz, rate, h);
-      let [x, z] = legal(this.x, this.z, this.vx * h, this.vz * h);
+      let [x, z] = legal(this.x, this.z, this.vx * h, this.vz * h,this.connected);
       // Strafe and backpedal in the camera frame. Crawl checks the whole body.
       const face=this.facing+angle(this.yaw-this.facing)*(1-Math.exp(-h*15));
       if(crawl || this.prone>.42){
@@ -337,7 +341,7 @@ export class Explorer {
     for (let d = 0.05; d <= limit + 0.07; d += 0.065) {
       const x = this.x - sx * d,
         z = this.z + cz * d,
-        h = target + slope * d - height(x, z);
+        h = target + slope * d - groundY(x, z);
       if (h < 0.34 || obstacle(x, z, 0.18, h - 0.2)) {
         limit = Math.min(limit, Math.max(0.06, d - 0.1));
         break;
@@ -349,7 +353,7 @@ export class Explorer {
     let offset=this.riding?0:Math.min(clamp((aspect-.45)*.52,0,.34), Math.max(0,(this.boom-1)*.15));
     for(let d=0;offset && d<=this.boom+.09;d+=.09){
       const u=this.x+cz*offset-sx*d,v=this.z+sx*offset+cz*d;
-      const h=target+slope*d-height(u,v);
+      const h=target+slope*d-groundY(u,v);
       if(h<.3 || obstacle(u,v,.22,h-.18))offset=0;
     }
     offset=this.shoulder=Math.min(offset,approach(this.shoulder,offset,10,dt));

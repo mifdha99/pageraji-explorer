@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {mats,imageMap,textureLoads} from './kit.js';
-import {landscape} from './landscape.js';
-import {elevation,bankY,clamp} from './paths.js';
+import {mats,imageMap} from './kit.js';
+
+import {clamp} from './paths.js';
 
 const clock={value:0},sunColor={value:new T.Color(1,1,1)};
 // Surface ripples ride downstream. Two decorrelated normal samples approximate
@@ -42,34 +42,82 @@ function water(foam){
    }`
  });
 }
-export async function valley(canvas,river){
- const renderer=new T.WebGLRenderer({canvas,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance',preserveDrawingBuffer:true});
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(59,1,.055,2350);
- const {trail,out}=landscape(river);
- const sun=new T.DirectionalLight(0xffedbe,1.86),hemi=new T.HemisphereLight(0xe9f6ff,0xd6b193,1.47);
- scene.add(sun,sun.target,hemi);
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- renderer.shadowMap.autoUpdate=false;sun.castShadow=true;
- sun.shadow.mapSize.set(1024,1024);
- Object.assign(sun.shadow.camera,{near:2,far:110,left:-27,right:27,bottom:-27,top:27});
- sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.045;sun.shadow.bias=-.0004;
- scene.background=new T.Color('#c1e6f4');scene.fog=new T.FogExp2('#c5ddec',river?.0075:.00221);
- const sky=new T.Mesh(new T.SphereGeometry(1790,48,26),new T.MeshBasicMaterial({map:imageMap('kloofendal_48d_partly_cloudy_puresky'),side:T.BackSide,fog:false,depthWrite:false}));
- sky.rotation.y=-1.27;sky.renderOrder=-8;scene.add(sky);
- const rock=imageMap('brown_mud_dry'),texture={
+
+// A single global surface. Near tiles add metre-scale detail above a coarse
+// copy of the same field, so the silhouette never follows the camera.
+import {field,peak} from './trek.js';
+import {surroundings,localBatches} from './range.js';
+function distant(gpu){
+ const p=[],color=[],uv=[],ix=[],pitch=gpu?8:18,w=Math.ceil(2580/pitch)+1;
+ for(let j=0;j<w;j++)for(let i=0;i<w;i++){
+  const x=-976+i*pitch,z=-1872+j*pitch,k=j*w+i;
+  const h=field(x,z),rim=clamp(1-Math.min(i,j,w-1-i,w-1-j)*pitch/255,0,1);
+  const y=h-(gpu?4:9)-rim*rim*480;
+  const dry=clamp((h-288+9*Math.sin(.084*x+.05*z))/98,0,1);
+  const blue=clamp((h-4)/180,0,1);
+  const slope=(field(x+6,z)-field(x-6,z))/12;
+  const light=clamp(.92-slope*.63+.035*Math.cos(x+z),.38,1.5);
+  const c=new T.Color('#73945e').lerp(new T.Color('#29475a'),blue).lerp(new T.Color('#7d7681'),dry).multiplyScalar(light);
+  p.push(x,y,z);color.push(c.r,c.g,c.b);uv.push(i,j);
+  if(i*j)ix.push(k-w-1,k-1,k-w,k-1,k,k-w);
+ }
+ const geo=new T.BufferGeometry();
+ for(const [key,array,n] of [['position',p,3],['color',color,3],['uv',uv,2]])geo.setAttribute(key,new T.Float32BufferAttribute(array,n));
+ geo.setIndex(ix);geo.computeVertexNormals();geo.computeBoundingSphere();
+ const material=new T.MeshBasicMaterial({vertexColors:true,fog:false,side:T.DoubleSide});
+ const haze={value:new T.Color()},humidity={value:0};
+ material.onBeforeCompile=s=>{
+  s.uniforms.haze=haze;s.uniforms.humidity=humidity;
+  s.vertexShader='varying vec2 terrain;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n terrain=vec2(length(cameraPosition-position),position.y);');
+  s.fragmentShader='varying vec2 terrain; uniform vec3 haze; uniform float humidity;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  #include <color_fragment>
+  float air=1.-exp(-terrain.x*.00036);
+  float low=(1.-smoothstep(0.,389.,terrain.y))*smoothstep(50.,380.,terrain.x);
+  float blend=clamp(air*.52+low*.37+humidity*smoothstep(28.,260.,terrain.x),0.,1.);
+  vec3 sky=haze*mix(vec3(.49,.71,.94),vec3(1.),low);
+  diffuseColor.rgb=mix(diffuseColor.rgb,sky,blend);`);
+ };
+ const mesh=new T.Mesh(geo,material);
+ mesh.userData.relief=true;mesh.name='Slamet • relief';mesh.renderOrder=-2;
+ return {mesh,update(c){material.color.setScalar(.088+.91*c.day);haze.value.copy(c.mist);humidity.value=c.fog*1.25+c.cloud*.13}};
+}
+// Re-index small spatial chunks. Only nearby detail is submitted to the GPU;
+// the terrain, collision heights and path coordinates stay resident.
+function* chunks(g){
+ const idx=g.index.array,a=g.attributes.position.array,groups=new Map();
+ const cell=72;
+ for(let i=0;i<idx.length;i+=3){
+  const k=idx[i]*3,key=Math.floor(a[k]/cell)*512+Math.floor(a[k+2]/cell);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(idx[i],idx[i+1],idx[i+2]);
+ }
+ const map=new Int32Array(a.length/3);
+ for(const tri of groups.values()){
+  const local=[],ids=[];
+  for(const j of tri){
+   if(!map[j])map[j]=ids.push(j);
+   local.push(map[j]-1);
+  }
+  const part=new T.BufferGeometry();
+  for(const [name,attr] of Object.entries(g.attributes)){
+   const n=attr.itemSize,b=new Float32Array(ids.length*n);
+   for(let i=0;i<ids.length;i++)for(let c=0;c<n;c++)b[i*n+c]=attr.array[ids[i]*n+c];
+   part.setAttribute(name,new T.BufferAttribute(b,n));
+  }
+  for(const j of ids)map[j]=0;
+  part.setIndex(local);part.computeBoundingSphere();
+  yield part;
+ }
+}
+export async function joinValley(scene,gpu,next){
+ const far=distant(gpu);scene.add(far.mesh);
+ const rock=mats.gravel.map,texture={
   upland:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:imageMap('grass_ground'),color:new T.Color(2.88,2.86,2.88)}),
   lava:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:rock,color:new T.Color(2.9,4.4,6.8)}),
-  hills:new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),
-  skyline:new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}),
   flag:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),
   earth:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:mats.gravel.map,color:new T.Color(3.87,3.81,3.74)}),
-  current:river?water(false):undefined,froth:river?water(true):undefined,
+  current:gpu?water(false):new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),froth:gpu?water(true):new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.43}),
   fronds:mats.fronds.clone(),palm:mats.palm.clone(),leaf:mats.leaf.clone(),solid:mats.solid,
- };
- // Fade far terrain into the same colour as the low sky.
- sky.material.onBeforeCompile=s=>{
-  s.vertexShader='varying float horizon;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhorizon=position.y/1790.;');
-  s.fragmentShader='varying float horizon;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb=mix(vec3(.605,.742,.855)*diffuse,diffuseColor.rgb,smoothstep(-.09,.155,horizon));');
  };
  texture.lava.flatShading=false;
  texture.lava.onBeforeCompile=s=>{
@@ -91,63 +139,59 @@ export async function valley(canvas,river){
   texture[k].onBeforeCompile=s=>{
    s.uniforms.flowClock=clock;
    const motion=k==='flag'?'transformed.z+=.24*uv.x*sin(flowClock*4.+uv.x*11.);':k==='leaf'?'transformed.x+=.074*uv.y*sin(position.x+position.z+flowClock*2.);':'transformed.x+=.056*fract(uv.y*2.)*sin(position.z*.6+flowClock*1.7);';
-   s.vertexShader='uniform float flowClock;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n'+motion);
+   if(k==='fronds')s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace('fogColor, fogFactor','fogColor * vec3(.72,.84,.86), fogFactor'));
+  s.vertexShader='uniform float flowClock;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n'+motion);
   };
   texture[k].customProgramCacheKey=()=>k;
  }
- let back;
- for(const {g,name,part} of out){
-  const m=new T.Mesh(g,texture[name]);scene.add(m);
-  if(name==='skyline'){back=m;m.renderOrder=-2;m.material.depthWrite=false}
-  m.name=part;m.castShadow=['lava','fronds','palm','flag','solid'].includes(name);m.receiveShadow=true;
+
+ const tiles=[];
+ function add(out){
+  for(const {g,name,part} of out){
+   for(const geometry of chunks(g)){
+    const mesh=new T.Mesh(geometry,texture[name]);
+    mesh.name=part;mesh.receiveShadow=true;
+    mesh.castShadow=['lava','fronds','palm','flag','solid'].includes(name);
+    mesh.visible=false;mesh.matrixAutoUpdate=false;
+    tiles.push(mesh);scene.add(mesh);
+   }
+   g.dispose();
+  }
  }
- // A thin drifting layer below the higher ridges leaves the foreground visible.
- const mist=new T.Group();
- if(!river){
+ add(localBatches(true));
+ await next('Merangkai jalur pendakian dan puncak…');
+ add(localBatches(false));
+ await next('Menyambung jalan desa dengan jembatan dan hutan…');
+ add(surroundings());
+ const fog=new T.Group();
+ if(gpu){
   const cv=document.createElement('canvas');cv.width=cv.height=128;
   const c=cv.getContext('2d'),gr=c.createRadialGradient(64,64,0,64,64,64);
-  gr.addColorStop(0,'rgba(255,255,255,.97)');gr.addColorStop(.56,'rgba(255,255,255,.54)');gr.addColorStop(1,'rgba(255,255,255,0)');
+  gr.addColorStop(0,'rgba(255,255,255,.94)');gr.addColorStop(.46,'rgba(255,255,255,.4)');gr.addColorStop(1,'rgba(255,255,255,0)');
   c.fillStyle=gr;c.fillRect(0,0,128,128);
-  const material=new T.SpriteMaterial({map:new T.CanvasTexture(cv),opacity:.44,depthWrite:false});
-  for(let i=0;i<195;i++){
-   const a=i*2.399,r=550+124*Math.sin(i*6.061)+68*Math.sin(i);
-   const cl=new T.Sprite(material);
-   cl.position.set(Math.sin(a)*r,49+24*Math.sin(i*.57),Math.cos(a)*r);
-   cl.scale.set(174+74*Math.sin(i*5),52+13*Math.cos(i),1);mist.add(cl);
-  }scene.add(mist);
- }
- let mode=0,lastShadow=-1,old=new T.Vector3(-99,0,0);
- function light(i){
-  mode=i;sun.color.set(['#ffedd0','#fff6da','#ffac66','#eadbc4'][i]);
-  hemi.color.set(['#dfedff','#f4f9ff','#c5bed9','#e0e8ef'][i]);
-  hemi.intensity=[1.92,1.8,1.52,2.04][i];sun.intensity=[2.04,2.23,2.61,.58][i];
-  scene.fog.density=(river?.0067:.00203)*[1,.68,1.11,2.76][i];
-  scene.fog.color.set(['#c7e0ee','#c0def5','#f6b28d','#d8e1da'][i]);
-  sky.material.color.set(['#ffffff','#fffefe','#ffb28c','#c4c6c8'][i]);
-  sunColor.value.set(['#ffffff','#fefefe','#f9ab8e','#a6bacc'][i]);
-  texture.skyline.color.copy(sunColor.value);if(back)back.visible=i!==3;
-  old.set(-999,0,0);
- }
- light(0);
- function resize(){
-  const w=canvas.clientWidth,h=canvas.clientHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt(1550000/(w*h)),1.65));renderer.setSize(w,h,false);
-  cam.aspect=w/h;cam.fov=w<h?74:57;cam.updateProjectionMatrix();
- }
- await Promise.all(textureLoads);resize();
- function draw(t,body){
-  clock.value=t;sky.position.copy(cam.position);if(back)back.position.copy(cam.position);
-  if(mist.children.length){mist.position.x=Math.sin(t*.034)*22;mist.visible=body.y>55;}
-  if(t-lastShadow>.32||old.distanceToSquared(body)>3){
-   old.copy(body);sun.target.position.copy(old);sun.position.copy(old).add(new T.Vector3(mode===2?-45:33,[34,56,18,38][mode],-16));
-   renderer.shadowMap.needsUpdate=true;lastShadow=t;
+  const m=new T.SpriteMaterial({map:new T.CanvasTexture(cv),opacity:.46,depthWrite:false,fog:false});
+  for(let i=0;i<94;i++){
+   const a=i*2.399,r=646+122*Math.sin(i*6.061);
+   const cloud=new T.Sprite(m);
+   cloud.position.set(peak.x+Math.sin(a)*r,143+21*Math.sin(i*.57),peak.z+Math.cos(a)*r);
+   cloud.scale.set(182+77*Math.sin(i*5),45+16*Math.cos(i),1);fog.add(cloud);
   }
-  renderer.render(scene,cam);
+  scene.add(fog);
  }
- function slope(x,z){
-  if(river&&z>-2)return {x:0,z:0};
-  const model=river?bankY:elevation;
-  return {x:model(x+.5,z)-model(x-.5,z),z:model(x,z+.5)-model(x,z-.5)};
- }
- return {scene,cam,trail,draw,light,resize,slope};
+ return (cam,c,t,overview)=>{
+  far.update(c);clock.value=t;sunColor.value.copy(c.tint).multiplyScalar(.25+.75*c.day);
+  const p=cam.position;
+  const range=overview?390:gpu?171:97;
+  for(const mesh of tiles){
+   const {center:q,radius:r}=mesh.geometry.boundingSphere;
+   mesh.visible=(p.x-q.x)**2+(p.z-q.z)**2<(r+range)**2;
+  }
+  if(gpu){
+   fog.visible=p.y>190;
+   if(fog.visible){
+    fog.position.x=17*Math.sin(t*.05);
+    const m=fog.children[0].material;m.color.copy(c.mist);m.opacity=.55*clamp((p.y-190)/52,0,1);
+   }
+  }
+ };
 }

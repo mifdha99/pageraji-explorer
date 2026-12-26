@@ -1,4 +1,7 @@
-import { skyline as volcano } from "./ridge.js";
+import { joinValley } from './valley.js';
+import { peak,river } from './trek.js';
+import {riverX} from './paths.js';
+import {atmosphereRange} from './viewpoint';
 import {lensOf} from './viewpoint';
 import type {FilmPose} from './film';
 import {botany} from "./botany.js";
@@ -54,7 +57,7 @@ export async function createWorld(
   const gpu = context ? new T.WebGLRenderer({ canvas, context, ...options }) : null;
   const renderer = gpu ?? (await import('./cpu.js')).software(canvas);
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(55, 1, 0.045, 650);
+    camera = new T.PerspectiveCamera(55, 1, 0.055, 2850);
   await next('Membentuk jalan dan permukaan tanah…');
   foundations();
   const clouds = sky(scene),
@@ -93,10 +96,16 @@ export async function createWorld(
   const leaves=botany(scene,gpu);
   const optics=lens(gpu);
   const mirror = roadMirror(gpu, scene, clouds);
-  const slamet = gpu ? volcano() : undefined; if(slamet)scene.add(slamet);
+  await next('Menata Kali Logawa dan batuan sungai…');
+  const expedition=await joinValley(scene,!!gpu,next);
+  let panorama=false;
+  function aerial(on:boolean){panorama=on}
+  Reflect.get(mats,'far').depthWrite=false;
   const skyline = meshes.filter(([, name]) => name === 'far').map(([mesh]) => mesh as T.Mesh);
   await next('Memuat karakter dan animasi…');
-  const actor = await avatar();
+  const actor = await avatar((x:number,z:number)=>({
+    x:groundY(x+.5,z)-groundY(x-.5,z),z:groundY(x,z+.5)-groundY(x,z-.5)
+  }));
   const life=village(scene,actor.pedestrian);
   scene.add(actor.root);
   const sun = scene.children.find((s): s is T.DirectionalLight => s instanceof T.DirectionalLight)!;
@@ -315,18 +324,32 @@ export async function createWorld(
       }
       if (stream) return false;
     }
+    const overhead=panorama&&!film&&!study;
+    const watch=overhead && player.z < -525;
+    if(overhead){
+      actor.root.visible=false;
+      const bank=player.x>river.x-70 && player.z>-180;
+      const x=bank ? river.x+riverX(player.z-river.z-34) : player.x;
+      const z=player.z-(bank?34:0);
+      const r=watch?162:bank?42:66,a=player.lookYaw+.22*Math.sin(t*.08);
+      camera.position.set(x-r*Math.sin(a),player.y+r*(.78+player.lookPitch*.44),z+r*Math.cos(a));
+      camera.lookAt(x,player.y+2,z);
+    }
     lod(focus);
     for (const mesh of skyline) {
+      mesh.renderOrder=-4;mesh.visible=camera.position.y<70;
       mesh.position.copy(camera.position);
       mesh.updateMatrix();
     }
     camera.updateMatrixWorld();
     const conditions = weather(focus, camera, t, quality, study);
-    if(slamet){
-      slamet.position.copy(camera.position);
-      slamet.visible=!study&&conditions.fog<.54&&conditions.cloud<.74;
-      slamet.material.color.setScalar(.12+.88*conditions.day).lerp(conditions.mist,Math.min(1,.08+.68*conditions.cloud+conditions.fog));
+    if(scene.fog instanceof T.Fog){
+      const range=atmosphereRange(conditions.fog,quality);
+      const k=Math.min(1,Math.max(0,(Math.hypot(focus.x,focus.z)-470)/110));
+      scene.fog.near=range.near;
+      scene.fog.far=overhead?Math.max(range.far,watch?440:235):range.far+(165-range.far)*k*(1-conditions.fog);
     }
+    expedition(camera,conditions,t,overhead);
     leaves(focus,t,conditions,quality);
     life(film?{x:film.x,z:film.z,cinema:false}:player,camera,dt,conditions,study||!!film&&!simulation,!!film&&simulation);
     neighbourhood(focus,camera,conditions,!study&&(film?simulation:effects.life));
@@ -368,9 +391,10 @@ export async function createWorld(
     warn('Sebagian tekstur belum termuat. Periksa koneksi dan muat ulang untuk detail penuh.');
   await next('Menyiapkan tampilan 3D…');
   while (!draw(0.016, 0)) await frame();
+  player.connected=!stream;
   player.ready();
   return {
-    draw,
+    draw,aerial,
     studyView,filmView,matchView,
     panStudy,
     change,

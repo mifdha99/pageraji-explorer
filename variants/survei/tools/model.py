@@ -8,7 +8,7 @@ D=bpy.data
 geo,assets,out=map(lambda p:Path(p).resolve(),sys.argv[sys.argv.index('--')+1:][:3])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
-scene.name='Pageraji • Gedong Papak'
+scene.name='Pageraji • Logawa • Slamet'
 scene.unit_settings.system='METRIC'
 scene.unit_settings.scale_length=1.
 scene.render.engine='CYCLES'
@@ -142,7 +142,7 @@ def pose(cam,p):
  cam.location=(p['x'],-p['z'],p['y'])
  cam.rotation_euler=(math.pi/2+math.radians(p['tilt']),0,-math.radians(p['heading']))
 def camera(name,p,group=camGroup):
- d=D.cameras.new(name);d.sensor_fit='VERTICAL';d.sensor_height=24;d.clip_start=.045;d.clip_end=980;d.display_size=.75
+ d=D.cameras.new(name);d.sensor_fit='VERTICAL';d.sensor_height=24;d.clip_start=.045;d.clip_end=2900;d.display_size=.75
  d.lens=12/math.tan(math.radians(p['fov'])/2)
  cam=obj(name,group,d);pose(cam,p);return cam
 # Keep the first release's study positions for a repeatable comparison.
@@ -174,38 +174,31 @@ mix=nt.nodes.new('ShaderNodeMixRGB');mix.location=(-255,0);mix.inputs[0].default
 nt.links.new(sky.outputs[0],mix.inputs[1]);nt.links.new(mix.outputs[0],bg.inputs[0])
 light=D.lights.new('Matahari sore','SUN');light.energy=1.85;light.angle=math.radians(10);light.color=(1,.91,.80)
 sun=obj('Matahari • cahaya lembut',camGroup,light);sun.location=(-15,-10,26);sun.rotation_euler=(math.radians(30),math.radians(-27),math.radians(-17))
-# The village and the scaled excursions have independent scenes and units.
-for trip in data['trips']:
- group=trip['group'];river=group.startswith('20')
- sub=scene.copy();sub.name=group;sub.use_fake_user=True
- for child in list(sub.collection.children):
-  if child.name!=group:sub.collection.children.unlink(child)
- sub.collection.objects.link(sun)
- sub['Interpretasi']='Jalur ilustrasi, satuan lokal permainan. Jangan gunakan untuk navigasi.'
- sub['Pusat WGS84']='-7.4057948,109.1921654' if river else '-7.2386111,109.2200000'
- sub.render.resolution_x=1280;sub.render.resolution_y=720;sub.render.resolution_percentage=75
- sub.frame_end=1921
- scene.collection.children.unlink(col(group))
- path=D.curves.new('Lintasan '+group,'CURVE');path.dimensions='3D'
- spl=path.splines.new('POLY');spl.points.add(len(trip['points'])-1)
- for pt,v in zip(spl.points,trip['points']):pt.co=(*v,1)
- guide=obj('Jalur • '+group,group,path);guide.hide_render=True;guide.show_in_front=True
- main=camera('Film • '+group,trip['keys'][0],group)
- main.data.clip_end=2250;sub.camera=main
- if river:camera('Panorama • Kali Logawa',dict(x=0,y=20,z=-6,heading=9,tilt=-25,fov=57),group).data.clip_end=2250
- else:camera('Panorama • Slamet',dict(x=-164,y=203,z=348,heading=25.3,tilt=-16.6,fov=57),group).data.clip_end=2250
- if not river:camera('Puncak • panorama',trip['keys'][-1],group).data.clip_end=2250
- for i,point in enumerate(trip['keys']):
-  pose(main,point)
-  main.keyframe_insert(data_path='location',frame=1+i*12)
-  main.keyframe_insert(data_path='rotation_euler',frame=1+i*12)
- sub.frame_set(1)
+# Static and animated cameras all reference the same terrain and frame.
+group='23 • Kamera rute'
+trip=data['trips']
+line('Rute Pageraji ke puncak',trip['points'])
+for name,point in zip(['Slamet dari desa','Jembatan Logawa','Puncak Slamet','Panorama Logawa','Panorama Slamet'],trip['views']):
+ cam=camera(name,point,group)
+ if name=='Slamet dari desa':scene.camera=cam
+main=camera('Film • Dari desa ke puncak',trip['keys'][0],group)
+for i,point in enumerate(trip['keys']):
+ pose(main,point)
+ main.keyframe_insert(data_path='location',frame=1+i*3)
+ main.keyframe_insert(data_path='rotation_euler',frame=1+i*3)
+for fc in main.animation_data.action.fcurves:
+ for k in fc.keyframe_points:k.interpolation='LINEAR'
+for name,frame in trip['markers']:scene.timeline_markers.new(name,frame=frame)
+scene.frame_end=trip['markers'][-1][1]
+scene['Tinggi dan jarak']='Skala permainan di luar lingkar desa. Jalur simulasi.'
 note=D.texts.new('BACA DULU • Pageraji')
 note.write("""PAGERAJI | GEDONG PAPAK • Rekonstruksi visual, bukan survei kadaster
-Pilih scene 20 • Kali Logawa atau 21 • Gunung Slamet di kanan atas untuk melihat dua jalur permainan.
-Kedua scene memakai koordinat lokal terpisah. Jalur, jembatan dan batu adalah ilustrasi. Gunung dipadatkan.
-Data topografi GLO-30. Sungai mengikuti OSM 190012422 dan 190012957. Animasi kamera pada frame 1–1921.
-Khusus scene desa, 1 m per unit. X timur, Y utara, Z tinggi relatif dari pin -7.4009092, 109.1586991.
+Desa, Kali Logawa dan Gunung Slamet berada di satu scene dengan kamera bersama.
+Koleksi 20–22 memuat alam dan jalur penghubung. Jembatan, batu dan jalur adalah ilustrasi.
+Koleksi 23 memuat lima kamera tetap dan satu animasi dari desa hingga puncak.
+Pilih Film • Dari desa ke puncak, lalu Ctrl+Numpad 0. Lihat penanda pada timeline.
+Data GLO-30 dan OSM 190012422 dan 190012957. Jarak dan relief di luar desa dipadatkan.
+Di desa, 1 m per unit. X timur, Y utara, Z tinggi relatif dari pin -7.4009092, 109.1586991.
 Kamera Foto di koleksi 17 mengikuti awal lintasan 4:3 web. STA adalah kamera awal untuk perbandingan.
 Posisi dan arah ditaksir dari foto DPU 19 September 2025. Geser GPS tercatat pada setiap kamera.
 Koleksi 19 memuat detail tepi jalan, sambungan kabel dan penutup berwarna di STA 1+300.

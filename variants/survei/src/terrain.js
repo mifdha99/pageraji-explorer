@@ -1,10 +1,11 @@
+import {clearance,field} from './trek.js';
 import { paving } from './corridor';
 import { roadTop, roadDrop, shoulderWidth as verge } from './section';
 import * as T from 'three';
 import { mats, meshes } from './kit.js';
 import { extent, pitchM, slopeAt, cuts, subdivided, localOffset } from './surface';
 import relief from './relief.json';
-import { height, roadDistance, obstacle, dist, roads, radius } from './geo';
+import { groundY, height, roadDistance, obstacle, dist, roads, radius } from './geo';
 import { imageMap, Plot, root, lamplight, rnd, sin, cos, tau, sample, shade, material } from './kit.js';
 
 export function sky(scene) {
@@ -205,7 +206,7 @@ function soil(scene) {
     n = size / pitchM;
   for (let x = -extent; x < extent; x += size)
     for (let z = -extent; z < extent; z += size) {
-      if (dist(x + size / 2, z + size / 2) > 697) continue;
+      if(x>=560||z< -560||x< -560||z>=560)continue;
       const v = [],
         cols = [],
         uv = [],
@@ -218,7 +219,7 @@ function soil(scene) {
           const grad = slopeAt(X, Z),
             scale = 1 / Math.hypot(grad.x, 1, grad.z);
           const shade = 0.86 + 0.14 * cos(0.123 * X + 0.059 * Z) + 0.06 * sin(0.33 * Z) * sin(0.22 * X);
-          v.push(X, height(X, Z), Z);
+          v.push(X, dist(X,Z)>576?field(X,Z):height(X, Z), Z);
           cols.push(1.18 * shade, 1.33 * shade, 0.97 * shade);
           uv.push(X / 6.08, -Z / 6.08);
           normals.push(-grad.x * scale, scale, -grad.z * scale);
@@ -262,7 +263,7 @@ export function ground(scene) {
           offset = localOffset(X, Z);
         const wet = Math.min(1, -Math.min(0, offset) * 4),
           dry = Math.min(1, Math.max(0, offset) * 2);
-        v.push(X, height(X, Z), Z);
+        v.push(X, dist(X,Z)>576?field(X,Z):height(X, Z), Z);
         uv.push(X / 6.08, -Z / 6.08);
         const m = 0.86 + 0.14 * cos(0.123 * X + 0.059 * Z) + 0.06 * sin(0.33 * Z) * sin(0.22 * X);
         color.push(
@@ -297,6 +298,7 @@ export function ground(scene) {
   const ticks = Math.ceil((radius * tau) / 2.32);
   for (let i = 0; i < ticks; i++) {
     const a = (i * tau) / ticks;
+    if(clearance(radius*sin(a),radius*cos(a))>0.1)continue;
     new Plot((radius - 0.18) * sin(a), (radius - 0.18) * cos(a), a).ground(
       0,
       0,
@@ -341,8 +343,8 @@ export function lights(scene, renderer, small) {
     if (!force && dist(x - prevX, z - prevZ) < 5) return;
     prevX = x;
     prevZ = z;
-    sun.position.set(x, height(x, z), z).addScaledVector(c.dir, 57);
-    sun.target.position.set(x, height(x, z), z);
+    sun.position.set(x, groundY(x, z), z).addScaledVector(c.dir, 57);
+    sun.target.position.set(x, groundY(x, z), z);
     renderer.shadowMap.needsUpdate = true;
   };
 }

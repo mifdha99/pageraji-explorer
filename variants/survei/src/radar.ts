@@ -1,6 +1,9 @@
 import limits from './boundary.json';
 import { settings, comparisons } from './config';
-import { radius, homes, roads, mainX } from './geo';
+import {peak,river,clearance} from './trek.js';
+import {riverX} from './paths.js';
+const centre={x:170,z:-305},spanMap=898;
+import { hike,radius, homes, roads, mainX } from './geo';
 import type { Explorer } from './controller';
 export const places = [
   { label: 'Simpang awal', ...settings.spawn },
@@ -22,7 +25,7 @@ export const places = [
 export function radar(canvas: HTMLCanvasElement, large = false) {
   const c = canvas.getContext('2d')!,
     W = canvas.width,
-    R = radius * 1.138;
+    R = spanMap;
   const bg = document.createElement('canvas');
   bg.width = bg.height = large? W : 2048;
   const span=large?R:81;
@@ -32,6 +35,15 @@ export function radar(canvas: HTMLCanvasElement, large = false) {
   c.setTransform(W/(2*span),0,0,W/(2*span),W/2,W/2);
   b.fillStyle = '#223d3b';
   b.fillRect(-R, -R, 2 * R, 2 * R);
+  b.translate(-centre.x,-centre.z);
+  for(let r=430;r>=40;r-=50){
+    b.fillStyle='rgba(167,190,135,.063)';
+    b.beginPath();b.ellipse(peak.x,peak.z,r,r*.94,.26,0,Math.PI*2);b.fill();
+  }
+  b.lineJoin='round';b.strokeStyle='#57b7ce';b.lineWidth=36;b.beginPath();
+  for(let z=-389;z<=182;z+=3)b.lineTo(river.x+riverX(z),river.z+z);
+  b.stroke();
+  b.strokeStyle='#d7b188';b.lineWidth=large?7:3;b.beginPath();b.moveTo(river.x-24,river.z);b.lineTo(river.x+24,river.z);b.stroke();
   for (const { points } of homes) {
     b.beginPath();
     points.forEach(([x, z], j) => (j ? b.lineTo(x, z) : b.moveTo(x, z)));
@@ -47,7 +59,18 @@ export function radar(canvas: HTMLCanvasElement, large = false) {
     road.path.forEach(([x, z], j) => (j ? b.lineTo(x, z) : b.moveTo(x, z)));
     b.stroke();
   }
+  b.beginPath();hike.pts.forEach(({x,z},i)=>i?b.lineTo(x,z):b.moveTo(x,z));
+  b.strokeStyle='#1b3228';b.lineWidth=large?15:4.9;b.stroke();
+  b.strokeStyle='#ffcf5e';b.lineWidth=large?7.2:2.93;b.stroke();
   if(large){
+    b.font='bold 43px sans-serif';b.textAlign='right';
+    for(const [label,x,z] of [['Slamet',peak.x-63,peak.z+22],['Kali Logawa',river.x-65,river.z-65]] as const){
+     b.lineWidth=15;b.strokeStyle='#142a24';b.strokeText(label,x,z);
+     b.fillStyle='#fff5d6';b.fillText(label,x,z);
+    }
+    for(const {d} of [hike.stops[4],hike.stops[6],hike.stops[7]]){
+      const {x,z}=hike.at(d);b.beginPath();b.arc(x,z,17,0,Math.PI*2);b.fillStyle='#ffe297';b.fill();
+    }
     b.save(); b.beginPath();b.arc(0,0,500,0,Math.PI*2); b.clip();
     b.beginPath(); b.arc(0,0,100,0,Math.PI*2);
     b.lineWidth=4;b.strokeStyle='#86e8c3';b.stroke();
@@ -56,13 +79,13 @@ export function radar(canvas: HTMLCanvasElement, large = false) {
   }
   return (p: Explorer, plain: boolean) => {
     c.save();
-    if(!large)c.translate(-p.x,-p.z);
+    if(!large)c.translate(-p.x,-p.z);else c.translate(-centre.x,-centre.z);
     c.fillStyle='#152c2d';
-    c.fillRect(-R,-R,2*R,2*R);
-    if (!plain) c.drawImage(bg, -R, -R, 2 * R, 2 * R);
+    c.fillRect(centre.x-R,centre.z-R,2*R,2*R);
+    if (!plain) c.drawImage(bg, centre.x-R, centre.z-R, 2 * R, 2 * R);
     else {
       c.fillStyle = '#163130';
-      c.fillRect(-R, -R, 2 * R, 2 * R);
+      c.fillRect(centre.x-R, centre.z-R, 2 * R, 2 * R);
     }
     c.save();
     c.beginPath();
@@ -142,9 +165,12 @@ export function radar(canvas: HTMLCanvasElement, large = false) {
 let pin:{x:number,z:number}|null=null;
 export function markPoint(x?:number,y?:number){
   if(x===undefined||y===undefined){pin=null;return true;}
-  const scale=radius*2*1.138;
-  const target={x:(x-.5)*scale,z:(y-.5)*scale};
-  if(Math.hypot(target.x,target.z)>radius)return false;
+  const target={x:centre.x+(x-.5)*2*spanMap,z:centre.z+(y-.5)*2*spanMap};
+  if(clearance(target.x,target.z)<0){
+    const closest=hike.nearest(target.x,target.z);
+    if(closest.dist>35)return false;
+    Object.assign(target,hike.at(closest.d));
+  }
   pin=target;
   return true;
 }

@@ -1,3 +1,4 @@
+import {clearance, floor, trackName, makeRoute} from './trek.js';
 import { needsOutline, footprintDistance } from './footprint';
 import area from './area.json';
 import outer from './outer.json';
@@ -34,6 +35,7 @@ export const roads = [
     name: 'Jalan lingkungan',
   })),
 ];
+export const hike=makeRoute(roads,50);
 export const segments = roads.flatMap((road, idx) =>
   road.path.slice(1).map(([u, v], i) => {
     const [x, z] = road.path[i],
@@ -85,6 +87,7 @@ export function roadDistance(x: number, z: number) {
   return nearestRoad(x, z).gap;
 }
 export function groundY(x: number, z: number) {
+  if(x>=545.296||z<-560||dist(x,z)>576)return floor(x,z);
   const deck=entranceY(x,z);
   if(Number.isFinite(deck))return Math.max(height(x,z)+.04,deck);
   const { gap, idx,u,v } = nearestRoad(x, z);
@@ -101,7 +104,7 @@ export function groundY(x: number, z: number) {
 }
 export function currentRoad(x: number, z: number) {
   const { gap, idx } = nearestRoad(x, z);
-  return gap > 1.8 ? 'Sekitar Pageraji' : roads[idx].name;
+  return trackName(x,z) || (gap > 1.8 ? 'Sekitar Pageraji' : roads[idx].name);
 }
 export function constrain(x: number, z: number): [number, number] {
   const n = dist(x, z);
@@ -252,12 +255,14 @@ export function foundations() {
     } else solid(b.x, b.z, b.w + 0.4, b.d + 0.44, b.yaw, 7.9, b.outline ? b.points : undefined);
   }
 }
-export function legal(x: number, z: number, dx: number, dz: number): [number, number] {
+export function legal(x: number, z: number, dx: number, dz: number, connected=false): [number, number] {
   for (const [a, b] of [
     [x + dx, z + dz],
     [x + dx, z],
     [x, z + dz],
   ]) {
+    if(connected && clearance(a,b)>=0){if(!obstacle(a,b))return [a,b];continue}
+    if(connected && dist(x,z)>radius)continue;
     const p = constrain(a, b);
     if (!obstacle(...p)) return p;
   }

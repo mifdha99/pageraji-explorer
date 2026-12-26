@@ -1,5 +1,5 @@
 // The local trail is an illustrated game route. Positive z points south.
-// Elevation is sampled from the DSM, rescaled only for this separate area.
+// Elevation is sampled from the DSM, rescaled inside the compact mountain footprint.
 import area from './horizon.json';
 import dem from './summit.json';
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));

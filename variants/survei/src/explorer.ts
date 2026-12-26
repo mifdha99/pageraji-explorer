@@ -1,3 +1,5 @@
+import {journey} from './journey';
+let trip:ReturnType<typeof journey>|undefined;
 import {studio} from './studio';
 let film:ReturnType<typeof studio>|undefined;
 import { cleanScreen } from './cleanScreen';
@@ -80,6 +82,7 @@ function sources() {
   }
 }
 function hud() {
+  trip?.sync();
   const d = player.distance;
   const bike=get('bike'), speed=get('velocity');
   const riding=player.riding;
@@ -127,13 +130,14 @@ const active = () =>
   game && !film?.active && !study && !panel.open && !atmosphereDialog.open && !travel.open && ready && !document.hidden;
 function reset() {
   input.clear();
-  player.reset();
+  if(trip)trip.init(new URLSearchParams());else player.reset();
   hud();
   notice('Kembali ke titik awal', 1400);
 }
 function street() {
   const [lat, lon] = fromMeters(player.x, player.z);
   for (const link of document.querySelectorAll<HTMLAnchorElement>('.nearby')) {
+    link.hidden=player.distance>radius;
     link.href =
       'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' +
       lat.toFixed(7) +
@@ -266,6 +270,7 @@ for (const b of buttons)
     if (!ready || !world || world.credits !== undefined) return;
     if (panel.open) panel.close();
     input.clear();
+    trip?.stop();
     study = true;
     get('study').hidden = false;
     document.body.dataset.screen = 'study';
@@ -294,6 +299,7 @@ const hideControls=cleanScreen(active,view);
 const pov = get<HTMLButtonElement>('pov');
 function switchView() {
   if (!active()) return;
+  trip?.aerial(false);
   player.switchView();
   pov.setAttribute('aria-pressed', String(player.firstPerson));
   pov.querySelector('span')!.textContent = player.firstPerson ? 'TPP' : 'FPP';
@@ -304,6 +310,7 @@ pov.onclick = switchView;
 function toggleBike(){
   if(!active())return;
   input.clear();
+  trip?.stop();
   if(!player.mount()) {notice('Cari ruang yang lebih lebar untuk naik sepeda.',2000);return;}
   if(player.riding&&player.firstPerson)switchView();
   notice(player.riding ? (query.matches?'Atas untuk kayuh · Kiri/kanan belok · Bawah rem':'W kayuh · A/D belok · S rem · Shift cepat'):'Jalan kaki',2400);
@@ -316,6 +323,7 @@ addEventListener('keydown',e=>{
 function inspectCharacter(){
   if(!active())return;
   if(player.airborne)return;
+  trip?.stop();
   player.stand();
   player.prone=player.duck=player.landing=0;
   player.cruise=player.vx=player.vz=player.speed=0; player.orbit=0; player.portraitTilt=.04;player.portraitZoom=.86;
@@ -389,7 +397,7 @@ const mapCanvas=get<HTMLCanvasElement>('largeMap');
 mapCanvas.onclick=e=>{
   const box=mapCanvas.getBoundingClientRect();
   if(!markPoint((e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height)){
-    get('pinLabel').textContent='Pilih titik di dalam garis batas.';return;
+    get('pinLabel').textContent='Pilih area desa atau garis jalur kuning.';return;
   }
   get('pinLabel').textContent='Tujuan ditandai di minimap';
   get('unpin').hidden=false;
@@ -404,6 +412,7 @@ places.forEach((place, i) => {
   const el = document.createElement('button');
   el.innerHTML = '<b>' + (i + 1) + '</b>' + place.label;
   el.onclick = () => {
+    trip?.stop();
     const ok = player.relocate(place);
     travel.close();
     hud();
@@ -452,6 +461,7 @@ addEventListener('keydown',endIntro,true);
 get('route85').onclick = () => {
   if (!ready) return;
   play.click();
+  trip?.stop();
   const z=-1.43;
   const start={x:mainX(z)+1.71,z,yaw:-1.29};
   if(!player.relocate(start)) {player.relocate(places[8]);return;}
@@ -512,7 +522,7 @@ function loop(now: number) {
     if (active()) {
       const motion=player.cinema?intro(dt):input.read(dt);
       if (motion.forward || motion.right) player.portrait=false;
-      soundStep(player.step(dt,motion),player);
+      soundStep(player.step(dt,trip&&!player.cinema?trip.drive(dt,motion,notice):motion),player);
     }
     elapsed += dt;
     if (!world.draw(dt, elapsed)) {
@@ -564,6 +574,26 @@ async function start() {
     get<HTMLButtonElement>('skyButton').disabled = false;
     for (const btn of buttons) btn.disabled = world.credits !== undefined;
     if(world.credits===undefined){
+      trip=journey(player,world,input.clear,s=>notice(s,2600));
+      const params=new URLSearchParams(location.search);
+      const nature=params.get('alam')==='logawa'||params.get('alam')==='slamet';
+      const direct=nature||params.get('rute')==='desa';
+      if(!params.has('sta')&&!params.has('lihat'))trip.init(direct?params:new URLSearchParams());
+      const hikeButton=get<HTMLButtonElement>('trekStart');
+      hikeButton.disabled=false;
+      hikeButton.onclick=()=>{play.click();trip?.init(new URLSearchParams('jalan=1'))};
+      get('trailMenu').onclick=()=>{panel.close();trip?.open()};
+      if(direct&&!params.has('sta')){
+        play.click();
+        if(nature&&params.get('kamera')!=='tpp'||params.get('kamera')==='fpp')switchView();
+        if(params.get('panorama')==='1')trip.aerial(true);
+        if(params.has('jam')){
+          const hour=Number(params.get('jam'))||0;
+          Object.assign(climate,makeClimate({minute:[480,740,1050,540][hour],preset:hour===3?'Kabut':'Cerah'}));
+          syncAtmosphere();
+        }
+        if(params.get('bersih')==='1'&&!document.body.classList.contains('clean'))get('visibility').click();
+      }
       film=studio(world,()=>{input.clear();hideControls.restore();prev=performance.now();syncAtmosphere()},(p,ratio,life)=>{
         if(!player.relocate({x:p.x,z:p.z,yaw:p.heading*Math.PI/180})){notice('Lokasi terhalang.');return}
         // Match the current session without overwriting the saved preference.
@@ -577,7 +607,7 @@ async function start() {
       });
       for(const id of ['beginFilm','studioMenu']){
         const b=get<HTMLButtonElement>(id);b.disabled=false;
-        b.onclick=()=>{if(panel.open)panel.close();film?.open()};
+        b.onclick=()=>{if(panel.open)panel.close();trip?.stop();film?.open()};
       }
       const id=new URLSearchParams(location.search).get('sta');
       if(id)film.open(id);

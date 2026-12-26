@@ -4,7 +4,7 @@ import {makeTrail,riverX,width,waterY,altitude,riverTrail,ridgeX} from '../src/p
 import {landscape} from '../src/landscape.js';
 import region from '../src/horizon.json';
 
-test('Slamet berada di sektor utara timur laut dan model tetap terpisah dari pin desa',()=>{
+test('Slamet berada di sektor utara timur laut dan arah tetap terdaftar terhadap pin desa',()=>{
  const az=Math.atan2(region.east,region.north)*180/Math.PI;
  assert(az>19&&az<22);
  assert(Math.abs(Math.hypot(region.east,region.north)-19182)<2);

@@ -84,7 +84,7 @@ export function software(canvas) {
     alpha,
     tex,
     cut,
-    shadeFog,
+    shadeFog, skyDome, relief,
     shadowed,
     worldMat;
   const visible = new T.Frustum(),
@@ -216,7 +216,7 @@ export function software(canvas) {
       for (let x = left; x <= right; x++, o++, u += du, v += dv) {
         if (u < -0.000003 || v < -0.000003 || u + v > 1.000003) continue;
         const q = qa + u * (qb - qa) + v * (qc - qa);
-        if (q <= Z[o]) continue;
+        if (q <= Z[o] || (skyDome && Z[o]>0)) continue;
         const depth = 1 / q;
         let R = rt,
           G = gt,
@@ -279,6 +279,10 @@ export function software(canvas) {
           G *= 1 - darkness * 0.376;
           B *= 1 - darkness * 0.285;
         }
+        if (relief && depth>35) {
+          const t=Math.min(.99, (.1+weather.fog*1.12+depth*.00024)*Math.min(1,(depth-35)/78));
+          R+=(fr*.75-R)*t;G+=(fg*.89-G)*t;B+=(fb-B)*t;
+        }
         if (shadeFog && depth > nearFog) {
           let t = Math.min(1, (depth - nearFog) / depthFog);
           t = t * t * (3 - 2 * t);
@@ -299,7 +303,7 @@ export function software(canvas) {
           buf[k] = R;
           buf[k + 1] = G;
           buf[k + 2] = B;
-          Z[o] = q;
+          if(!skyDome) Z[o] = q;
         }
       }
     }
@@ -337,6 +341,10 @@ export function software(canvas) {
     cut = m.alphaTest * 255;
     alpha = m.opacity;
     shadeFog = m.fog;
+    // Match the renderer's background layer. A 490 m sky sphere must
+    // never occlude the shared ridge while looking north from the village.
+    skyDome = m.side === T.BackSide;
+    relief = !!mesh.userData.relief;
     road = mesh.name === 'asphalt';
     pool = mesh.name === 'pools';
     if (alpha === 0) return;
@@ -406,8 +414,8 @@ export function software(canvas) {
         Math.max(ay, dy, ey) < -ry
       )
         continue;
-      if (motion && c && az > shortRange && dz > shortRange && ez > shortRange) continue;
-      if (motion && az > 6 && dz > 6 && ez > 6 && c) {
+      if (motion && m.fog && c && az > shortRange && dz > shortRange && ez > shortRange) continue;
+      if (motion && m.fog && az > 6 && dz > 6 && ez > 6 && c) {
         const u = dx * az - ax * dz,
           v = dy * az - ay * dz,
           U = ex * az - ax * ez,
