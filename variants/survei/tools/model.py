@@ -170,6 +170,7 @@ note.write("""PAGERAJI | GEDONG PAPAK • Rekonstruksi visual, bukan survei kada
 1 m per unit. X timur, Y utara, Z tinggi relatif dari pin -7.4009092, 109.1586991.
 Kamera Foto di koleksi 17 mengikuti awal lintasan 4:3 web. STA adalah kamera awal untuk perbandingan.
 Posisi dan arah ditaksir dari foto DPU 19 September 2025. Geser GPS tercatat pada setiap kamera.
+Koleksi 19 memuat detail tepi jalan, sambungan kabel dan penutup berwarna di STA 1+300.
 Koleksi 18 memuat tepi jalan dan akses. Lebar perkerasan Gedong Papak 4,50 m dari stripmap ruas 85.
 Perkiraan lebar bahu 0,34 m per sisi, gang 2,48 m dan pelebaran gang hingga 3,64 m di mulutnya.
 Lihat koleksi 14 untuk garis tepi dan tiga penampang tegak lurus jalan. Unit meter.

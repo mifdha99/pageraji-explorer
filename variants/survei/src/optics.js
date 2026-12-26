@@ -58,7 +58,7 @@ void main(){
  }
  vec3 lightColor=vec3(1.028,1.002,.965)+gold*vec3(.04,.003,-.025);
  c*=mix(vec3(.97,1.015,1.05),lightColor,smoothstep(.13,.77,l)*sunlit);
- c=mix(vec3(luma(c)),c,.949);
+ c=mix(vec3(luma(c)),c,.913);
  // Restrict camera blur to the edges, with a depth test at silhouettes.
  if(abs(turn)>.25&&samplesAO>2){
    vec2 d=vec2(clamp(turn,-3.,3.)*texel.x*.69,0.);
@@ -111,7 +111,7 @@ export function canvasResolve(buf,dst,w,h){
   for(let i=row+4;i<buf.length-row-4;i+=4){
     const y=buf[i+1],a=buf[i-3],b=buf[i+5],c=buf[i+1-row],d=buf[i+1+row];
     const edge=Math.max(a,b,c,d,y)-Math.min(a,b,c,d,y);
-    const k=edge>56?.24:edge>27?.075:-.145;
+    const k=edge>56?.29:edge>27?.13:.025;
     for(let j=i;j<i+3;j++){
       const mid=buf[j],neighbours=(buf[j-4]+buf[j+4]+buf[j-row]+buf[j+row])*.25;
       dst[j]=(mid+(neighbours-mid)*k-93)*1.033+94;

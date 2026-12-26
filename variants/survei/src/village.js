@@ -5,6 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {groundY,mainX,westZ,obstacle,clamp} from './geo';
 import {mats} from './kit.js';
 import {effects} from './optics.js';
+import {newRider,approach} from './junction';
 import {traffic,advanceTraffic} from './flow';
 import {passing} from './audio.js';
 
@@ -143,7 +144,8 @@ function swift(parent){
 }
 export function village(scene,model){
   const root=group(scene),fleet=traffic(),motos=Array.from({length:4},(_,i)=>scooter(root,i));
-  const hens=[[-3.22,1],[-6.27,1],[-2.15,-1],[-19,1],[3.21,-1],[4.17,-1],[-42,-1],[-63,1]].map(([x,s],i)=>{
+  const entering=scooter(root,5),rider=newRider();
+  const hens=[[-3.22,1],[-6.27,1],[-2.15,-1],[-19,1],[.32,-1],[-.48,-1],[-42,-1],[-63,1]].map(([x,s],i)=>{
     const b=hen(root,i);
     if(i%3===1)b.root.scale.setScalar(.73);
     return {...b,x,z:i===4||i===5?-8.31:westZ(x)+s*1.02,phase:3*i};
@@ -157,14 +159,25 @@ export function village(scene,model){
   });
   const roadside=street(root,model);
   let clock=0,wasPlaying=false;
-  return (player,camera,dt,c,study)=>{
-    const active=(player.cinema||effects.life)&&!study;
+  return (player,camera,dt,c,study,simulate=false)=>{
+    const active=(simulate||player.cinema||effects.life)&&!study;
     root.visible=active;
     if(!active){passing(0,0,0);passingRadio(0,0);return;}
     clock+=dt;const t=clock;
     if(player.cinema&&!wasPlaying){clock=0;fleet.splice(0,fleet.length,...traffic());fleet[3].z=-34;fleet[3].speed=fleet[3].desired=5.88;}
     wasPlaying=player.cinema;
-    advanceTraffic(fleet,dt,player.x,player.z,c.rain);
+    const q=approach(rider,dt,player,fleet,c.rain);
+    const distance=hypot(q.x-player.x,q.z-player.z);
+    entering.root.visible=distance<68 && hypot(q.x-camera.position.x,q.z-camera.position.z)>1;
+    if(entering.root.visible){
+      entering.root.position.set(q.x,q.y+.01,q.z);
+      entering.root.rotation.set(q.pitch,q.yaw,0,'YXZ');
+      entering.body.rotation.z=rider.m>0&&rider.m<5.96?.084*sin(rider.m/5.96*PI)*Math.min(1,rider.speed*.45):0;
+      entering.wheels.forEach(w=>w.rotation.x=rider.travel/.295);
+      entering.lamp.material.color.setRGB(1,.88,.61).multiplyScalar(.86+c.glow*2.3);
+      entering.beam.visible=c.glow>.04;entering.beam.material.opacity=c.glow*.61;
+    }
+    advanceTraffic(fleet,dt,player.x,player.z,c.rain,rider.m>2?q:undefined);
     player.autoX=fleet[3].x;player.autoZ=fleet[3].z;
     roadside(player,camera,t,dt,c,fleet[3]);
     let n=0,closest=45,pan=0,speed=0;
@@ -186,6 +199,10 @@ export function village(scene,model){
       if(dist<closest){closest=dist;pan=(dx*camera.matrixWorld.elements[0]+dz*camera.matrixWorld.elements[2])/Math.max(1,dist);speed=car.speed;}
     }
     for(;n<motos.length;n++)motos[n].root.visible=false;
+    if(distance<closest){
+      closest=distance;speed=rider.speed;
+      pan=((q.x-player.x)*camera.matrixWorld.elements[0]+(q.z-player.z)*camera.matrixWorld.elements[2])/Math.max(1,distance);
+    }
     passing(closest>=45?0:1/(1+.105*closest*closest),pan,speed);
     hens.forEach(({root:m,bird,face,feet,x,z,phase},i)=>{
       const u=t*.68+phase,hop=cos(u),step=t*11+phase;

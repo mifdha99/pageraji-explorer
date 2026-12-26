@@ -13,7 +13,7 @@
       content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 500 meter. Susuri gang dan jalan utama dengan berjalan atau bersepeda. Atur jam dan cuaca untuk melihat perubahan suasana desa."
     />
     <link rel="icon" href="./assets/icon-DC70gznj.svg" />
-    <script type="module" crossorigin src="./assets/index-OjbIwgvB.js"></script>
+    <script type="module" crossorigin src="./assets/index-ktO26EfQ.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-Cs7S1OPy.css">
   </head>
   <body data-screen="home">
@@ -341,7 +341,8 @@
         <h2>Survei &amp; sinematik</h2>
         <label>Lintasan<select id="shot"></select></label>
         <div class="filmRow"><label>Waktu<select id="movieHour"><option value="696">Survei</option></select></label><label>Cuaca<select id="mood"></select></label></div>
-        <label>Rasio gambar<select id="aspect"><option value="1.3333333333333333">4:3 · Foto DPU</option><option value="1.7777777777777777">16:9 · Lanskap</option><option value="0.5625">9:16 · Potret</option></select></label>
+        <div class="filmRow"><label>Rasio gambar<select id="aspect"><option value="1.3333333333333333">4:3 · Foto DPU</option><option value="1.7777777777777777">16:9 · Lanskap</option><option value="0.5625">9:16 · Potret</option></select></label>
+          <label>Aktivitas<select id="filmLife"><option value="off">Tanpa warga</option><option value="on">Simulasi desa</option></select></label></div>
         <div class="filmRow"><button id="runFilm">Putar</button><input id="scrub" aria-label="Posisi kamera" type="range" min="0" max="1000" value="0"><output id="readFilm"></output></div>
         <div class="filmRow"><button id="saveFilm">Rekam video</button><button id="walkFilm">Jelajah di sini</button></div>
         <a id="saved" hidden>Unduh</a>

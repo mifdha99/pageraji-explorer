@@ -564,9 +564,16 @@ async function start() {
     get<HTMLButtonElement>('skyButton').disabled = false;
     for (const btn of buttons) btn.disabled = world.credits !== undefined;
     if(world.credits===undefined){
-      film=studio(world,()=>{input.clear();hideControls.restore();prev=performance.now();syncAtmosphere()},p=>{
+      film=studio(world,()=>{input.clear();hideControls.restore();prev=performance.now();syncAtmosphere()},(p,ratio,life)=>{
         if(!player.relocate({x:p.x,z:p.z,yaw:p.heading*Math.PI/180})){notice('Lokasi terhalang.');return}
-        if(!game)play.click();hud();
+        // Match the current session without overwriting the saved preference.
+        effects.life=life;
+        get<HTMLInputElement>('life').checked=life;
+        if(!game)play.click();
+        if(!player.firstPerson)switchView();
+        player.pitch=player.tilt=-p.tilt*Math.PI/180;
+        world?.matchView(p,ratio);
+        hud();
       });
       for(const id of ['beginFilm','studioMenu']){
         const b=get<HTMLButtonElement>(id);b.disabled=false;

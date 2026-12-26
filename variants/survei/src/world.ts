@@ -1,5 +1,7 @@
+import {lensOf} from './viewpoint';
 import type {FilmPose} from './film';
 import {botany} from "./botany.js";
+import { neighbourhood } from './audio.js';
 import { village } from './village.js';
 import { effects,lens } from './optics.js';
 import { bakeDaylight } from './daylight.js';
@@ -11,6 +13,7 @@ import { vehicles } from './vehicles.js';
 import { roadMirror } from './reflections.js';
 import { atmosphere } from './atmosphere.js';
 import { buildings, utilities, outerHomes } from './buildings.js';
+import {vergeDetails} from './roadside.js';
 import { roadMargins } from './corridor.js';
 import { drainage } from './drainage.js';
 import { gardens, outerGardens, plantEdges, orchardGaps } from './garden.js';
@@ -58,7 +61,7 @@ export async function createWorld(
   ground(scene);
   seedForLayer(10876);
   drainage();
-  roadMargins();
+  roadMargins();vergeDetails();
   flush(scene);
   await next('Menempatkan bangunan dan penghalang…');
   seedForLayer(126483);
@@ -105,20 +108,26 @@ export async function createWorld(
     sway = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let film:FilmPose|undefined;
-  let framing=4/3;
-  function filmView(p?:FilmPose,ratio=4/3){
+  let framing=4/3,simulation=false;
+  let matched:{fov:number,bias:number,x:number,z:number,zoom:number,portrait:boolean}|undefined;
+  function matchView(p:FilmPose,ratio:number){
+    matched={fov:lensOf(p,ratio).fov,bias:p.y-groundY(p.x,p.z)-settings.camera.eye,x:p.x,z:p.z,zoom:player.zoom,portrait:ratio<1};
+  }
+  function filmView(p?:FilmPose,ratio=4/3,life=false){
+    simulation=life;if(p)matched=undefined;
     const changed=!!film!==!!p||ratio!==framing;
     film=p;framing=ratio;
     if(changed){lastX=Infinity;resize()}
   }
   function updateLens() {
     const portrait = camera.aspect <= 1;
-    const fov = film ? (framing<1?75:framing>1.55?52:film.fov) : !study && player.portrait ? (portrait ? 47 : 33) : study
+    if(matched && (!player.firstPerson||player.zoom!==matched.zoom||player.riding||study))matched=undefined;
+    const fov = film ? lensOf(film,framing).fov : !study && player.portrait ? (portrait ? 47 : 33) : study
       ? portrait
         ? 77
         : Math.min(76, (360 / Math.PI) * Math.atan(1.072 / camera.aspect))
       : player.firstPerson
-        ? (portrait ? 81 : 69) + (player.zoom - settings.camera.distance) * 5
+        ? (matched && matched.portrait===portrait ? matched.fov : (portrait ? 81 : 69) + (player.zoom - settings.camera.distance) * 5)
         : portrait
           ? 64
           : 55;
@@ -247,7 +256,7 @@ export async function createWorld(
     actor.root.visible = !study && !film;
     if(film){
       // Reframe narrow shots towards the subject rather than cropping out the facade.
-      const a=(film.heading+(framing<1?film.portraitOffset:0))*Math.PI/180;
+      const a=lensOf(film,framing).heading*Math.PI/180;
       camera.position.set(film.x,film.y,film.z);
       camera.lookAt(film.x+Math.sin(a),film.y+Math.tan(film.tilt*Math.PI/180),film.z-Math.cos(a));
     }else if (study) {
@@ -268,6 +277,12 @@ export async function createWorld(
       phase = player.stride * Math.PI * 2;
       sway += (Math.min(1, player.speed / 1.55) - sway) * (1 - Math.exp(-16 * dt));
       const eye = player.eyePose(phase, reduced.matches || sway < 0.01 ? 0 : sway);
+      if(matched?.bias){
+        const d=Math.hypot(player.x-matched.x,player.z-matched.z);
+        const bias=matched.bias*Math.max(0,1-d/1.6);
+        eye.y+=bias;eye.ty+=bias;
+        if(d>1.6)matched.bias=0;
+      }
       camera.position.set(eye.x, eye.y, eye.z);
       camera.lookAt(eye.tx, eye.ty, eye.tz);
       actor.update(player, dt, true);
@@ -306,9 +321,10 @@ export async function createWorld(
     camera.updateMatrixWorld();
     const conditions = weather(focus, camera, t, quality, study);
     leaves(focus,t,conditions,quality);
-    life(player,camera,dt,conditions,study||!!film);
+    life(film?{x:film.x,z:film.z,cinema:false}:player,camera,dt,conditions,study||!!film&&!simulation,!!film&&simulation);
+    neighbourhood(focus,camera,conditions,!study&&(film?simulation:effects.life));
     actor.shadows(conditions.dir, conditions.shadow,conditions.day);
-    if(gpu && quality!=='Rendah' && t-shadowTick>(quality==='Tinggi'?.1:.24)){
+    if(gpu && t-shadowTick>(quality==='Tinggi'?.1:quality==='Sedang'?.24:.45)){
       gpu.shadowMap.needsUpdate=true;
       shadowTick=t;
     }
@@ -348,7 +364,7 @@ export async function createWorld(
   player.ready();
   return {
     draw,
-    studyView,filmView,
+    studyView,filmView,matchView,
     panStudy,
     change,
     get mode() {

@@ -1,3 +1,4 @@
+import { shopPlan } from './section';
 import { height } from './surface';
 
 // Approximate the loss of skylight beneath overlapping crowns. Accumulate
@@ -27,6 +28,7 @@ function density(x,z) {
 const ignored = new Set(['far','shadow','bulbs','pools','meadow']);
 const masonry = new Set(['cement','teras','solid','palm']);
 export function bakeDaylight(meshes) {
+  const cos=Math.cos(shopPlan.yaw),sin=Math.sin(shopPlan.yaw);
   for (const [mesh, id] of meshes) {
     if (ignored.has(id)) continue;
     const g = mesh.geometry, bounds = g.boundingSphere;
@@ -38,6 +40,22 @@ export function bakeDaylight(meshes) {
       if (Math.abs(x)>=127 || Math.abs(z)>=127) continue;
       const h=Math.max(0,pos[i+1]-height(x,z));
       const shade=density(x,z)*Math.max(0,1-h/7);
+      // Warm bounce from dry soil at the foot of facades. Keep the light
+      // gradient continuous along the asphalt under the measured crowns.
+      if(contact&&h>.02&&h<2.55){
+        const bounce=(1-h/2.55)*(.8-.36*shade);
+        c[i]*=1+.139*bounce;c[i+1]*=1+.084*bounce;c[i+2]*=1+.026*bounce;
+      }
+      // Distance from the open shop canopy to the dark interior.
+      // Approximate lost skylight under the overhang in both web renderers.
+      if(x>0 && x<7 && z>-15.7 && z<-10.1 && h<4.4){
+        const dx=x-shopPlan.x,dz=z-shopPlan.z;
+        const u=dx*cos-dz*sin, v=dx*sin+dz*cos;
+        if(Math.abs(u)<2.6&&v>1.76&&v<4.56){
+          const shade=1-.74*Math.min(1,(4.56-v)/1.91);
+          c[i]*=shade;c[i+1]*=shade;c[i+2]*=shade;
+        }
+      }
       const foot=contact ? 1-0.27*Math.max(0,1-h/0.85) : 1;
       c[i]*=foot*(1-.52*shade);
       c[i+1]*=foot*(1-.44*shade);

@@ -11,7 +11,7 @@ export function traffic(){
   }
   return queue;
 }
-export function advanceTraffic(queue:Scooter[],dt:number,x:number,z:number,rain:number){
+export function advanceTraffic(queue:Scooter[],dt:number,x:number,z:number,rain:number,joining?:{x:number;z:number}){
   for(const car of queue){
     const {dir}=car,along=(z-car.z)*dir,lateral=x-mainX(z);
     const separation=Math.abs(lateral-car.offset);
@@ -19,6 +19,8 @@ export function advanceTraffic(queue:Scooter[],dt:number,x:number,z:number,rain:
     const line=dir*(near&&!car.auto&&Math.abs(lateral)<.75?1.46:1.07);
     car.offset+=clamp(line-car.offset,-dt*.82,dt*.82);
     let margin=near&&separation<(car.auto?1.17:.91)?along-(car.auto?2.56:1.94):Infinity;
+    if(joining&&dir===-1&&car.z>joining.z&&Math.abs(joining.x-mainX(joining.z)-car.offset)<1.29)
+      margin=Math.min(margin,car.z-joining.z-3.23);
     for(const other of queue){
       if(other===car||other.dir!==dir)continue;
       const ahead=(other.z-car.z)*dir;

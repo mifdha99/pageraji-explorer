@@ -3,7 +3,7 @@ export const skies = {
   Cerah: [8, 0, 0, 17, 0],
   Terik: [0, 0, 0, 7, 0],
   Berawan: [49, 0, 8, 32, 0],
-  Mendung: [91, 0, 19, 39, 0],
+  Mendung: [84, 0, 7, 32, 0],
   Kabut: [68, 0, 94, 6, 14],
   Berangin: [34, 0, 4, 95, 0],
   Gerimis: [76, 19, 22, 23, 44],

@@ -18,6 +18,9 @@ try{
  const src=await build({entryPoints:['tools/geometry.js'],bundle:true,write:false,format:'iife',target:'es2022',define:{'import.meta.env':'{"BASE_URL":"./"}'}});
  await page.addScriptTag({content:src.outputFiles[0].text});
  const data=await page.evaluate(()=>window.extract());
+ const {conflict,visitors}=data.simulation;
+ if(conflict.length||visitors.length||data.roadTest.blocked||data.test.some(t=>t.blocked))
+   throw new Error('Jalur model terhalang. Periksa posisi motor, pengunjung atau kamera.');
  for(const [name,t] of Object.entries(data.textures))if(t.png){
   t.file=name+'.png';writeFileSync(dir+'/'+t.file,Buffer.from(t.png,'base64'));delete t.png;
  }

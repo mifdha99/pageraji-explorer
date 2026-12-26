@@ -2,7 +2,9 @@
 // before GPU batching. No avatar photos, music, Google layers or survey images.
 import {Scene} from 'three';
 import {meshes,mats,seedForLayer,flush,textureLoads,textureErrors} from '../src/kit';
+import {vergeDetails} from '../src/roadside.js';
 import {roadMargins} from '../src/corridor';
+import {turnPoint} from '../src/junction';
 import {sections} from '../src/ribbon';
 import {access} from '../src/section';
 import {ground} from '../src/terrain';
@@ -15,7 +17,7 @@ import {foundations,homes,originalCount,roads,blockedSamples} from '../src/geo';
 import {filmPose,stations,shots,testPaths} from '../src/film';
 import boundary from '../src/boundary.json';
 import {canopyAnchors,Plant} from '../src/botany';
-import {mainX,groundY,obstacle} from '../src/geo';
+import {mainX,height,groundY,obstacle} from '../src/geo';
 import {regionalHeight} from '../src/surface';
 import {area2} from '../src/footprint';
 window.extract=async()=>{
@@ -43,6 +45,7 @@ window.extract=async()=>{
  }
  seedForLayer(71979);ground(scene);take('01 • Medan dan jalan');
  seedForLayer(10876);drainage();take('02 • Saluran');
+ vergeDetails();take('19 • Detail koridor','Ruas 85');
  roadMargins();take('18 • Tepi dan akses','Ambang, bahu dan akses');
  seedForLayer(126483);homes.slice(0,originalCount).forEach(building);
  fence();junction();take('05 • Simpang','Gang barat');
@@ -58,9 +61,9 @@ window.extract=async()=>{
  // Static editable versions of the moving WebGL foliage in the 100 m core.
  for(const [i,p] of canopyAnchors().entries()){
   if(Math.hypot(p.x,p.z)>102)continue;
-  const plant=new Plant(29317+i);
+  const plant=new Plant(4201+17*i);
   if(p.kind==='palm')plant.palm(p.h,p.span);else plant.banana(p.h);
-  const g=plant.geometry();g.translate(p.x,groundY(p.x,p.z),p.z);
+  const g=plant.geometry();g.translate(p.x,height(p.x,p.z),p.z);
   items.push({group:'15 • Daun 3D',key:p.kind+' '+i,name:'leaf',g});
  }
  for(let block=-10;block<10;block++){
@@ -100,7 +103,11 @@ window.extract=async()=>{
       guides['Lebar 4,50 m • STA '+m.id]=[-1,1].map(s=>[r.X+s*u*r.nx,-(r.Z+s*u*r.nz),regionalHeight(r.X,r.Z)+.24]);
    }
  }
- const meta={guides,textures,plots,markers,paths,boundary:boundary.map(coords),axes:roads.map(r=>r.path.map(coords)),test:testPaths(),roadTest:blockedSamples(),entries:[]};
+ const turns=Array.from({length:1971},(_,i)=>turnPoint(-79+i*.1));
+ const conflict=turns.filter(p=>obstacle(p.x,p.z,.3));
+ const walk=Array.from({length:41},(_,i)=>({x:3.87-2.07*i/40,z:-6.48-1.594*i/40}));
+ const visitors=walk.filter(p=>obstacle(p.x,p.z,.236));
+ const meta={simulation:{conflict,visitors},guides,textures,plots,markers,paths,boundary:boundary.map(coords),axes:roads.map(r=>r.path.map(coords)),test:testPaths(),roadTest:blockedSamples(),entries:[]};
  let chunk=new Uint8Array(1500000),offset=0;
  async function send(){
   let s='';for(let i=0;i<offset;i+=32768)s+=String.fromCharCode(...chunk.subarray(i,Math.min(i+32768,offset)));

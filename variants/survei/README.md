@@ -8,7 +8,14 @@ Varian ini melanjutkan versi 82915df. Kode dan keluaran Pages terpisah. Aset sta
 
 Gunakan joystick kiri dan geser kamera di kanan. Pada komputer gunakan WASD, seret mouse, V untuk FPP/TPP, B untuk sepeda dan H untuk menyembunyikan tombol. Ketuk dua kali di tengah untuk menampilkannya kembali. Adegan Senja, pilihan cuaca, waktu, pengaturan kualitas, penanda tujuan dan pembanding Street View Juni 2015 tetap tersedia.
 
-Buka **Survei & sinematik** dari beranda atau pengaturan. Pilih lintasan dan geser waktu kamera ke awal untuk membandingkan komposisi dengan PDF DPU. Rasio 4:3 mengikuti lembar foto. Format 9:16 dan 16:9 memakai penyesuaian bingkai. Rekam video menjalankan lintasan dari awal dan menawarkan unduhan tanpa audio. Hasil mengikuti dukungan MediaRecorder dan laju gambar perangkat. Berkas berukuran 720 × 1280, 1280 × 720 atau 960 × 720. Resolusi detail sumber bisa lebih rendah. Aktivitas bergerak dan avatar disembunyikan dalam studio.
+Buka **Survei & sinematik** dari beranda atau pengaturan. Pilih lintasan dan geser waktu kamera ke awal untuk membandingkan komposisi dengan PDF DPU. Rasio 4:3 mengikuti lembar foto. Format 9:16 dan 16:9 memakai penyesuaian bingkai. Rekam video menjalankan lintasan dari awal dan menawarkan unduhan tanpa audio. Hasil mengikuti dukungan MediaRecorder dan laju gambar perangkat. Berkas berukuran 720 × 1280, 1280 × 720 atau 960 × 720. Resolusi detail sumber bisa lebih rendah. Avatar pemain disembunyikan selama pengambilan gambar. Pilih **Tanpa warga** untuk mencocokkan foto. Pilih **Simulasi desa** untuk menampilkan gerobak, warga dan lalu lintas, termasuk motor yang berbelok dari gang barat. Waktu dan jalur aktivitas ini merupakan ilustrasi. Beberapa kegiatan berhenti saat malam atau hujan deras. Gunakan ikon suara saat berjalan untuk mengaktifkan audio sekitar.
+
+[Jelajah Toko GP dengan simulasi desa](https://mifdha99.github.io/pageraji-explorer/survei/?sta=1200&desa=1&rasio=16x9) memakai kamera lanskap. Parameter rasio juga menerima 9x16. Tombol **Jelajah di sini** memulai mode orang pertama pada arah kamera, waktu, cuaca dan aktivitas yang dipilih. Jika orientasi layar sama, sudut pandang vertikal juga dipertahankan. Tinggi mata kamera perlahan kembali ke tinggi pemain setelah berjalan 1,6 m. Gunakan V atau TPP untuk beralih ke orang ketiga. Pilihan sesi ini tidak menimpa preferensi aktivitas tersimpan. Tombol × menutup studio dan mengembalikan kondisi cuaca sebelumnya.
+
+### Detail visual koridor
+
+Di STA 1+100, model menampilkan pasangan batako, dua lubang angin, talud batu dan tanaman di dekat akses. Di STA 1+200 terdapat sambungan atap toko, lampu, motor parkir, pelepah kering dan penanda tepi. Di STA 1+300 terdapat lumut di pangkal tembok dan penutup berwarna di sisi timur. Model menaksir dimensi, tutupan vegetasi dan sambungan kabel. Pola kecil pada papan atas hanya menunjukkan susunan warna. Goresan, noda, susunan batu dan detail tekstur merupakan ilustrasi. Pengaturan lensa, cuaca dan pencahayaan memengaruhi perbedaan antara WebGL, mode cadangan Canvas dan Cycles. Web menggunakan pendekatan bayangan dan cahaya pantul yang lebih ringan.
+
 
 ## Penampang dan luas jalan
 
@@ -51,7 +58,7 @@ npm run portable
 python3 -m http.server 8384 --directory ../../docs
 ```
 
-Untuk pengujian browser, gunakan node tests/view.mjs dengan CHROME_PATH mengarah ke Chromium. Tetapkan REC=1 untuk menguji kedua unduhan. Mode GL dapat diuji dengan VITE_FORCE_GL=1 dan GL_URL mengarah ke URL build tersebut. Jalankan node tests/gl.mjs. Kedua tes menyimpan gambar lokal di luar repo.
+Untuk pengujian browser, gunakan node tests/view.mjs dengan CHROME_PATH mengarah ke Chromium. Tetapkan REC=1 untuk menguji kedua unduhan. Mode GL dapat diuji dengan VITE_FORCE_GL=1 dan GL_URL mengarah ke URL build tersebut. Jalankan node tests/gl.mjs. Jalankan juga node tests/continuity.mjs untuk memeriksa perubahan suasana, suara dan kamera pada dua orientasi layar. Semua tes browser menyimpan gambar lokal di luar repo.
 
 Untuk membuat ulang model gunakan Blender 3.6 LTS dan Playwright Chromium. Jalankan di variants/survei setelah dependensi akar terpasang. Skrip tidak memerlukan add-on. Semua tekstur model dipaketkan.
 
@@ -60,4 +67,4 @@ node tools/extract.mjs ../../../geo
 blender -b --factory-startup --python-exit-code 1 -P tools/model.py -- ../../../geo ../../public/assets ../../../Pageraji-Survei.blend
 ```
 
-Buka teks BACA DULU di Blender. Setiap bangunan dapat dipilih dari ID OSM. Koleksi GIS disembunyikan dari render. Tiga kamera STA, lima kamera animasi dan satu kamera atas tersedia. Simulasi cuaca dan karakter berjalan di web.
+Buka teks BACA DULU di Blender. Setiap bangunan dapat dipilih dari ID OSM. Koleksi GIS disembunyikan dari render. Gunakan tiga kamera Foto di koleksi 17 untuk melihat komposisi awal adegan survei 4:3. Tiga kamera STA lama, lima kamera animasi dan satu kamera atas juga tersedia. Koleksi 19 memisahkan detail tepi jalan. Simulasi cuaca dan karakter berjalan di web.

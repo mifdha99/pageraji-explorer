@@ -109,7 +109,7 @@ function car(root){
   };
 }
 function stall(parent){
-  const root=group(parent,5.13,height(5.13,-8.93)+.048,-8.93);
+  const root=group(parent,1.695,groundY(1.695,-9.46)+.011,-9.46);
   root.rotation.y=.29;
   const timber=material(0x805336), metal=material(0x98a19e,.4,.39),red=material(0x7d3627);
   const light=glow(0xffbe6b);
@@ -154,9 +154,9 @@ function stall(parent){
   };
 }
 function people(parent,model,id){
-  const r=model.clone(true),phone=id===1, x=[2.28,3.42,3.98][id],z=[-9.65,-9.24,-8.08][id];
+  const r=model.clone(true),phone=id===1, x=[1.73,2.63,3.38][id],z=[-10.15,-8.71,-7.31][id];
   parent.add(r);r.scale.setScalar([.97,1.025,.935][id]);
-  r.position.set(x,height(x,z)+.049,z);r.rotation.y=[-1.92,1.16,-.54][id];
+  r.position.set(x,groundY(x,z)+.016,z);r.rotation.y=[-3.05,1.02,.91][id];
   const bone=n=>r.getObjectByName(n);
   r.traverse(m=>{
     if(!m.isMesh)return;
@@ -192,8 +192,29 @@ function people(parent,model,id){
     box(elbow,glow(0x779dac),0,-.33,.005,.07,.138,.01,.006).rotation.x=-1.49;
   }
   shadow(r,1,.8);
+  // A visitor steps up to the cart, waits and turns back. Keep the
+  // feet on the apron and remain off both the steps and travel lane.
+  const legs=['L','R'].map(side=>[bone('Thigh'+side),bone('Calf'+side),bone('Shoe'+side)]);
+  const base=hips.position.y;
   return (t,cam)=>{
-    r.visible=r.position.distanceTo(cam.position)<20;
+    if(id===2){
+      const u=t%17;
+      const out=clamp(u/3,0,1),back=clamp((u-9)/3,0,1);
+      const q=out-back,w=clamp(6*Math.min(q,1-q),0,1);
+      const px=3.87-2.07*q,pz=-6.48-1.594*q;
+      r.position.set(px,groundY(px,pz)+.014,pz);
+      r.rotation.y=.915+PI*clamp((u-7.96)/1.03,0,1)+PI*clamp((u-15.8)/1.15,0,1)-.73*clamp((u-3)/.8,0,1)*(1-clamp((u-7.42)/.54,0,1));
+      const phase=q*4*PI;
+      hips.position.y=base+.032*w*Math.abs(sin(phase));
+      legs.forEach(([leg,calf,shoe],i)=>{
+        const a=phase+PI*i;
+        leg.rotation.x=w*.46*sin(a);
+        calf.rotation.x=-w*.51*Math.max(0,cos(a)*(u>9?-1:1));
+        shoe.rotation.x=-leg.rotation.x-calf.rotation.x;
+      });
+    }
+    const near=Math.hypot(r.position.x-cam.position.x,r.position.z-cam.position.z);
+    r.visible=near<20&&near>.49;
     if(!r.visible)return;
     const a=t+id*1.4;
     hips.position.x=.019*sin(a);chest.rotation.y=sin(.77*a)*.086;
@@ -214,6 +235,9 @@ export function street(root,model){
     auto(traffic,p,cam,dt,c);
     shops.visible=hypot(p.x-5,p.z+9)<31;
     if(!shops.visible)return;
+    const open=c.minute>355&&c.minute<1245&&c.rain<.8;
+    shops.visible=open;
+    if(!open)return;
     booth(t,c,cam);folk.forEach(fn=>fn(t,cam));
     litter.forEach((m,i)=>{
       const z=-12+i*1.54+.8*sin(i+t*.44);

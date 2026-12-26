@@ -3,7 +3,7 @@ import area from './area.json';
 import outer from './outer.json';
 import { height, localOffset } from './surface';
 export { height } from './surface';
-import { mainX, westZ, roadHalf, mainEdge, surfaceY, crossingHeight, entranceY, courtyard } from './section';
+import { mainX, westZ, roadHalf, mainEdge, mainHalf, surfaceY, crossingHeight, entranceY, courtyard } from './section';
 export { mainX, westZ } from './section';
 import { settings } from './config';
 
@@ -90,7 +90,14 @@ export function groundY(x: number, z: number) {
   const { gap, idx,u,v } = nearestRoad(x, z);
   if(gap>.19 && gap<1.43 && crossingHeight(x,z))return height(x,z)-localOffset(x,z)+.072;
   const half=roadHalf(idx,roads[idx].width/2,u,v);
-  return height(x,z)+Math.max(courtyard(x,z),surfaceY(idx,gap,half));
+  let top=surfaceY(idx,gap,half);
+  // The last metre of the west lane slopes into the low edge of
+  // the main crown. Approximate the same ramp as the visual ribbon.
+  if(idx===1&&x>5.05){
+    const t=clamp(1-(mainEdge(z,-1)-x)/.91,0,1);
+    top+=(surfaceY(0,0,mainHalf)+.0018-top)*t;
+  }
+  return height(x,z)+Math.max(courtyard(x,z),top);
 }
 export function currentRoad(x: number, z: number) {
   const { gap, idx } = nearestRoad(x, z);

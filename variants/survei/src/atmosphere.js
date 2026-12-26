@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mats, surface, lamps, canvasMap } from './kit.js';
 import { height } from './geo';
+import { atmosphereRange } from './viewpoint';
 import { climate, describe } from './climate';
 import { showers } from './showers.js';
 import { weatherAudio } from './audio.js';
@@ -30,7 +31,7 @@ function windShader(shader) {
  #include <begin_vertex>
  float weight=smoothstep(.03,.95,fract(uv.y*2.));
  float phase=dot(position.xz,vec2(.47,.26))+seconds*(1.9+strength);
- float gust=.71+.29*sin(dot(position.xz,vec2(.13,.19))+.83*seconds);
+ float gust=.65+.22*sin(dot(position.xz,vec2(.13,.19))-.87*seconds)+.13*sin(dot(position.xz,vec2(.23,-.08))-.42*seconds);
  transformed.xz+=weight*strength*vec2(.24,.108)*gust*(sin(phase)+.36*sin(2.91*phase));
  transformed.y+=weight*strength*.051*gust*cos(phase*1.7);
  `,
@@ -71,7 +72,7 @@ function skyPainter(sphere) {
     last = key;
     const { gold, day, night, cloud, fog, dir } = c;
     const dark = 1 - day;
-    const zenith = mix(0x145dba, 0x9ca8b8, cloud).lerp(new T.Color(0x050c24), dark);
+    const zenith = mix(0x145dba, 0xc4ceda, cloud).lerp(new T.Color(0x050c24), dark);
     const horizon = c.mist
       .clone()
       .lerp(new T.Color(0xff9c52), gold * 0.76)
@@ -84,7 +85,7 @@ function skyPainter(sphere) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     if (original.image?.width > 4) {
-      ctx.globalAlpha = (0.83 - 0.32 * gold) * (0.13 + day * 0.87) * (1 - 0.72 * fog);
+      ctx.globalAlpha = (0.82 - 0.32 * gold - cloud*.47*(1-c.rain)) * (0.13 + day * 0.87) * (1 - 0.72 * fog);
       ctx.filter =
         'saturate(' + Math.max(0.01, 1 - cloud * 1.05) + ') brightness(' + (1.12 + cloud * 0.17 - .46*c.rain) + ')';
       ctx.drawImage(original.image, 0, 0, w, h);
@@ -132,16 +133,16 @@ export function illumination(c) {
     Math.max(0.07, altitude * direction),
     0.145 + 0.14 * Math.cos(c.a),
   ).normalize();
-  const mist = mix(0xcfe0df, 0x969fa4, cloud)
+  const mist = mix(0xcfe0df, 0xbfcad1, cloud)
     .lerp(new T.Color(0xffb583), gold * 0.75)
     .lerp(new T.Color(0x24364f), 1 - day);
-  const ambient = mix(0xe7efff, 0xd7deed, cloud)
+  const ambient = mix(0xe7efff, 0xecf1fa, cloud)
     .lerp(new T.Color(0xffc9a5), gold * 0.47)
     .lerp(new T.Color(0x91aedb), 1 - day);
-  const ground = mix(0xf4dcc4, 0xc5cfd4, cloud).lerp(new T.Color(0x778cb2), 1 - day);
+  const ground = mix(0xf4dcc4, 0xeadcca, cloud).lerp(new T.Color(0x778cb2), 1 - day);
   const beam = mix(0xfff4e7, 0xff8b47, gold).lerp(new T.Color(0xa5caff), 1 - day);
   const power = day * sun * 3.12 * heat + night * 0.32 * (1 - cloud * 0.79);
-  const hemi = 0.625 + day * (0.675 + cloud * 0.74 - 0.55 * rain - 0.2 * gold);
+  const hemi = 0.625 + day * (0.73 + cloud * 1.19 - 1.02 * rain - 0.2 * gold);
   const tint = mix(0xf6f9f7, 0xe3e8ef, cloud)
     .lerp(new T.Color(0xfda775), gold * 0.66)
     .lerp(new T.Color(0x829dd3), 1 - day)
@@ -205,24 +206,25 @@ export function atmosphere(scene, sphere, light, gpu) {
         describe(study ? { minute: 555, values: [8, 0, 0, 17, 0], preset: 'Cerah' } : climate),
       );
       scene.userData.weather = c;
-      scene.fog.near = 1.2 + 25 * (1 - c.fog) ** 2;
-      const max = quality === 'Rendah' ? 93 : quality === 'Sedang' ? 115 : 139;
-      scene.fog.far = 18 + (max - 18) * (1 - c.fog) ** 1.5;
+      Object.assign(scene.fog,atmosphereRange(c.fog,quality));
       scene.fog.color.copy(c.mist);
       scene.background.copy(c.mist);
       mats.far.color.copy(c.mist).multiplyScalar(1.23);
       mats.far.color.r *= 1.24;
+      mats.far.color.lerp(c.mist,.5);
+      // Keep the three horizon bands close to the sky in humid conditions.
+      mats.far.color.multiplyScalar(1.02+.29*c.cloud*c.day);
       for (const id of vegetation) {
         const m = mats[id];
         if (m.isMeshBasicMaterial) m.color.copy(c.tint).multiplyScalar(0.86);
-        else m.color.setRGB(0.86, 0.98, 1.19).multiplyScalar(1.02 + c.cloud * 0.19 + c.night * 0.09);
+        else m.color.setRGB(0.91, 0.91, 1.13).multiplyScalar(1.02 + c.cloud * 0.19 + c.night * 0.09);
       }
       mats.asphalt.roughness = 1 - 0.39 * c.water;
       mats.asphalt.normalScale.setScalar(0.57 - 0.27 * c.water);
       mats.asphalt.color.setScalar(1 - 0.16 * c.water);
       surface.water.value = c.water;
       surface.haze.value.copy(c.mist);
-      mats.wrap.emissive.setRGB(1.06,.7,.38).multiplyScalar(.12+.85*c.glow);
+      mats.wrap.emissive.setRGB(1.06,.7,.38).multiplyScalar(.025+.58*c.glow);
       mats.windows.emissive.setRGB(5.6, 2.24, 0.58).multiplyScalar(c.glow);
       mats.pools.opacity = c.glow * (gpu ? 0.38 : 0.68);
       mats.bulbs.color.setRGB(0.72 + 1.5 * c.glow, 0.69 + 0.71 * c.glow, 0.57 + 0.31 * c.glow);

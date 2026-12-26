@@ -197,6 +197,9 @@ function bike(x, z, yaw, paint, helmet = false) {
 }
 export function vehicles() {
   // A still parked bike on the planted edge. Centre of the road stays clear.
+  // Parked silhouette beside the porch in the survey. Keep a path to
+  // the steps and avoid extending any collider into the lane.
+  bike(5.76,-9.77,.134,'#493b38');
   bike(-8.12, westZ(-8.12) + 1.118, -0.173, '#394857', true);
   bike(mainX(-124) + 4.8, -124, pi * 0.48, '#853326');
   bike(mainX(39) - 2.72, 39, -pi * 0.62, '#283333', true);

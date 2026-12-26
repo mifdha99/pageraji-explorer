@@ -1,10 +1,12 @@
+import {lensOf,leaveStudio} from './viewpoint';
 import {climate,makeClimate,skies,times} from './climate';
 import {filmPose,stations,shots,testPaths} from './film';
 import type {createWorld} from './world';
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const button=(id:string)=>el<HTMLButtonElement>(id), select=(id:string)=>el<HTMLSelectElement>(id);
-export function studio(world:Awaited<ReturnType<typeof createWorld>>,reset:()=>void,walk:(pose:ReturnType<typeof filmPose>)=>void){
+export function studio(world:Awaited<ReturnType<typeof createWorld>>,reset:()=>void,walk:(pose:ReturnType<typeof filmPose>,ratio:number,life:boolean)=>void){
  const box=el('studio'),shot=select('shot'),aspect=select('aspect'),sky=select('mood'),hour=select('movieHour');
+ const activity=select('filmLife');
  const play=button('runFilm'),save=button('saveFilm'),seek=el<HTMLInputElement>('scrub'),link=el<HTMLAnchorElement>('saved');
  const view=el<HTMLCanvasElement>('view'),fx=el<HTMLCanvasElement>('weatherFX');
  const msg=(s:string)=>el('movieState').textContent=s;
@@ -36,7 +38,7 @@ export function studio(world:Awaited<ReturnType<typeof createWorld>>,reset:()=>v
   const now=performance.now();
   if(playing&&prev)position=Math.min(duration,position+Math.min(.5,(now-prev)*.001));
   prev=now;
-  world.filmView(filmPose(shot.value,position/duration),Number(aspect.value));
+  world.filmView(filmPose(shot.value,position/duration),Number(aspect.value),activity.value==='on');
   seek.value=String(Math.round(1000*position/duration));
   el('readFilm').textContent=position.toFixed(1)+' / '+duration+' dtk';
   play.textContent=playing?'Jeda':'Putar';
@@ -59,16 +61,20 @@ export function studio(world:Awaited<ReturnType<typeof createWorld>>,reset:()=>v
   box.hidden=false;document.body.classList.add('filming');
   shot.value=shots.some(s=>s.id===id)?id:'1200';
   sky.value='Mendung';hour.selectedIndex=0;aspect.selectedIndex=0;
-  update();msg('19 September 2025 · Arah dan lensa perkiraan');shot.focus();
+  const params=new URLSearchParams(location.search);
+  if(params.get('desa')==='1')activity.value='on';
+  if(params.get('rasio')==='16x9')aspect.selectedIndex=1;
+  if(params.get('rasio')==='9x16')aspect.selectedIndex=2;
+  update();msg(activity.value==='on'?'Warga dan kendaraan merupakan simulasi.':'19 September 2025 · Arah dan lensa perkiraan');shot.focus();
  }
- function close(){
+ function close(walking=false){
   if(!on)return;
   if(rec){playing=false;stop();return}
   on=false;playing=false;box.hidden=true;document.body.classList.remove('filming');
-  Object.assign(climate,backup);world.filmView();reset();
+  Object.assign(climate,leaveStudio(backup,climate,walking));world.filmView();reset();
  }
  function lock(value:boolean){
-  for(const o of [shot,aspect,hour,sky,play,seek,button('walkFilm'),button('leaveFilm')])o.disabled=value;
+  for(const o of [shot,aspect,activity,hour,sky,play,seek,button('walkFilm'),button('leaveFilm')])o.disabled=value;
  }
  function record(){
   if(rec){playing=false;stop();return}
@@ -102,8 +108,9 @@ export function studio(world:Awaited<ReturnType<typeof createWorld>>,reset:()=>v
  aspect.onchange=()=>{before();window.dispatchEvent(new Event('resize'))};
  play.onclick=()=>{if(position>=duration)position=0;playing=!playing;prev=performance.now()};
  seek.oninput=()=>{position=Number(seek.value)*duration/1000;playing=false};
- save.onclick=record;button('leaveFilm').onclick=close;
- button('walkFilm').onclick=()=>{const p=filmPose(shot.value,position/duration);close();walk(p)};
+ save.onclick=record;button('leaveFilm').onclick=()=>close();
+ activity.onchange=()=>{before();msg(activity.value==='on'?'Warga dan kendaraan merupakan simulasi.':'Tampilan perbandingan tanpa aktivitas.');};
+ button('walkFilm').onclick=()=>{const p=filmPose(shot.value,position/duration);const ratio=Number(aspect.value);close(true);walk({...p,heading:lensOf(p,ratio).heading,portraitOffset:0},ratio,activity.value==='on')};
  addEventListener('keydown',e=>{if(!on)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}},true);
  document.addEventListener('visibilitychange',()=>{prev=0;if(document.hidden&&rec){playing=false;stop()}});
  return {open,close,before,after,get active(){return on}};

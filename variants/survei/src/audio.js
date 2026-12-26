@@ -1,7 +1,8 @@
 // Audio starts only after explicitly tapping the loudspeaker.
+import {runs as channels} from './section';
 import { effects } from './optics.js';
 import { assets } from './config';
-import { roadDistance } from './geo';
+import { mainX,roadDistance } from './geo';
 let wetness = 0,
   night = false,
   lastInsect = 0;
@@ -73,8 +74,7 @@ function impact(t, type, hz, level, duration) {
 export function soundStep(travel, player) {
   if (!active || !ac) return;
   const t = ac.currentTime;
-  const range=Math.hypot(player.x-4.5,player.z+9.05);
-  market.gain.setTargetAtTime(effects.life&&!night?.95/(1+.018*range*range):0,t,.28);
+
   if(player.airborne)return;
   if(player.riding)steps += travel;else steps=0;
   const run = player.speed > 2.2;
@@ -170,7 +170,26 @@ export function weatherAudio(c, thunder = false) {
 // Daytime field ambience crossfades into procedural crickets and weather.
 // A two-harmonic engine follows wheel speed and distance to the closest rider.
 let morning,hasMorning=false,motor,panNode,bass,combustion;
-let evening,radio,radioPan,market;
+let evening,radio,radioPan,market,marketPan,stream,streamPan;
+export function neighbourhood(listener,camera,c,open){
+  if(!active||!market)return;
+  const {x,z}=listener,axes=camera.matrixWorld.elements,t=ac.currentTime;
+  const locate=(sink,pan,dx,dz,peak,falloff)=>{
+    const r=Math.hypot(dx,dz);
+    sink.gain.setTargetAtTime(peak/(1+falloff*r*r),t,.22);
+    pan?.pan.setTargetAtTime(Math.min(.95,Math.max(-.95,(dx*axes[0]+dz*axes[2])/Math.max(1,r))),t,.12);
+  };
+  locate(market,marketPan,1.695-x,-9.46-z,open&&c.minute>355&&c.minute<1245&&c.rain<.8?.68:0,.042);
+  // Local runoff sound from the nearest open channel, strongest after rain.
+  let d=Infinity,xx=0,zz=0;
+  for(const r of channels){
+   if(r.lane||z<r.start-6||z>r.end+6)continue;
+   const u=Math.min(r.end,Math.max(r.start,z)),a=mainX(u)+r.offset*r.side;
+   const m=(x-a)**2+(z-u)**2;
+   if(m<d){d=m;xx=a-x;zz=u-z;}
+  }
+  locate(stream,streamPan,xx,zz,d<64?.043*c.water*(.76+.2*Math.sin(2.23*t)+.04*Math.cos(13.67*t)):0,.77);
+}
 function loopBed(path,sink){
   fetch(path).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).then(buf=>{
     const channel=ac.createBufferSource();
@@ -183,7 +202,15 @@ export function passingRadio(power,pan){
   radioPan?.pan.setTargetAtTime(Math.max(-.94,Math.min(.94,pan)),ac.currentTime,.09);
 }
 function setupVillage(){
-  market=ac.createGain();market.gain.value=0;market.connect(gain);
+  market=ac.createGain();market.gain.value=0;marketPan=ac.createStereoPanner?.();
+  if(marketPan){market.connect(marketPan);marketPan.connect(gain)}else market.connect(gain);
+  stream=ac.createGain();stream.gain.value=0;
+  streamPan=ac.createStereoPanner?.();
+  const rush=ac.createBufferSource();rush.buffer=noise;rush.loop=true;rush.playbackRate.value=.91;
+  const band=ac.createBiquadFilter();band.type='bandpass';band.frequency.value=988;band.Q.value=.74;
+  rush.connect(band);band.connect(stream);
+  if(streamPan){stream.connect(streamPan);streamPan.connect(gain)}else stream.connect(gain);
+  rush.start();
   loopBed(assets('warung.mp3'),market);
   evening=ac.createGain();evening.gain.value=0;evening.connect(gain);
   radio=ac.createGain();radio.gain.value=0;

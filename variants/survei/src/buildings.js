@@ -1,5 +1,5 @@
 import {southHouse} from './survey.js';
-import { mainX, westZ, originalCount, homes, schools, dist } from './geo';
+import { height, mainX, westZ, originalCount, homes, schools, dist } from './geo';
 import { root, Plot, sample, rnd, pi, cos, sin, shade, wall, panel, lamplight } from './kit.js';
 
 import { pot } from './porch.js';
@@ -418,7 +418,7 @@ export function utilities() {
       p.post(0, 0, z===-44.1?.09:.13, 7.42, z===-44.1?'#373937':'#756f63', 9);
       p.block(0, 0, 0.23, 0.23, 7.42);
       p.box(0, 6.92, 0, 1.03, 0.073, 0.12, '#4a5051');
-      p.box(0, 5.41, 0, 0.38, 0.42, 0.33, '#5a5851');
+      if(z!==-44.1)p.box(0,5.41,0,.38,.42,.33,'#5a5851');
       if(Math.abs(z)>100)for (let n = 0; n < 4; n++) {
         const c = n === 3 ? '#eae2ca' : n % 2 ? '#41454a' : '#d4513e';
         p.rod([0, 0.31 * n, 0], [0, 0.31 * n + 0.305, 0], 0.153, 0.154, c, 8);
@@ -449,9 +449,13 @@ export function utilities() {
         p.box(dx, H, 0, 0.085, 0.196, 0.093, '#362f2e');
         const [x0, z0] = list[i - 1];
         let prev;
-        for (let j = 0; j <= 7; j++) {
-          const t = j / 7,
-            a = [x0 + (x - x0) * t + dx, H - (k === 3 ? 3.8 : 2.17) * t * (1 - t), z0 + (z - z0) * t];
+        const h0=height(x0+dx,z0),h1=height(x+dx,z),length=Math.hypot(x-x0,z-z0);
+        const n=Math.ceil(length/2);
+        for (let j = 0; j <= n; j++) {
+          // Earthworks and drains should never kink an overhead conductor.
+          const t=j/n,X=x0+(x-x0)*t+dx,Z=z0+(z-z0)*t;
+          const sag=Math.min(.97,length*(k===3?.023:.014))*(1+.05*k);
+          const a=[X,H+h0+(h1-h0)*t-4*sag*t*(1-t)-height(X,Z),Z];
           if (prev) root.rod(prev, a, k === 3 ? 0.022 : 0.012, k === 3 ? 0.022 : 0.012, '#322d2c', 3);
           prev = a;
         }

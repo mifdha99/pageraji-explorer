@@ -235,9 +235,9 @@ export function software(canvas) {
           if(road){
             // Reduce the repeating dark cracks of the source scan on
             // well-maintained asphalt. Retain illumination and wetness.
-            R=.58*R+.42*rt*137;
-            G=.58*G+.42*gt*124;
-            B=.58*B+.42*bt*102;
+            R=.39*R+.61*rt*140;
+            G=.39*G+.61*gt*132;
+            B=.39*B+.61*bt*114;
           }
           if (road && weather.water > 0.02) {
             const patch =
@@ -328,7 +328,7 @@ export function software(canvas) {
     const rad = sphere.radius * mesh.matrixWorld.getMaxScaleOnAxis();
     if (
       temp.z > rad ||
-      (m.fog && temp.z < -(motion ? 56 : 80) - rad) ||
+      (m.fog && temp.z < -(motion ? 65 : 102) - rad) ||
       Math.abs(temp.x) > (Math.max(0, -temp.z) * w) / (2 * fl) + rad * 2 ||
       Math.abs(temp.y) > (Math.max(0, -temp.z) * h) / (2 * fl) + rad * 2
     )
@@ -353,14 +353,14 @@ export function software(canvas) {
       vs[i + 1] = M[1] * x + M[5] * y + M[9] * z + M[13];
       vs[i + 2] = -(M[2] * x + M[6] * y + M[10] * z + M[14]);
     }
-    const reach = motion ? 44 : 89;
+    const reach = motion ? 64 : 103;
     const shortRange =
       mesh.name === 'vehicle'
         ? 11
         : ['verge', 'litter', 'meadow'].includes(mesh.name)
           ? 8
           : mesh.name === 'solid'
-            ? 24
+            ? 40
             : mesh.name === 'palm'
               ? 42
               : reach;
@@ -544,7 +544,7 @@ export function software(canvas) {
       for (const obj of staticParts) bake(obj);
     }
     nearFog = scene.fog.near;
-    depthFog = Math.max(2, Math.min(scene.fog.far, motion ? 68 : 96) - nearFog);
+    depthFog = Math.max(2, Math.min(scene.fog.far, motion ? 71 : 106) - nearFog);
     fr = gamma(weather.mist.r) * 255;
     fg = gamma(weather.mist.g) * 255;
     fb = gamma(weather.mist.b) * 255;
@@ -576,10 +576,10 @@ export function software(canvas) {
         if (motion && obj.material.fog) {
           const far = Math.hypot(center.x - worldMat[12], center.z - worldMat[14]) - radius;
           if (
-            far > 41 ||
+            far > 62 ||
             (far > 14 && obj.name === 'vehicle') ||
-            (far > 12 && ['meadow', 'shadow', 'leaf', 'verge', 'litter'].includes(obj.name)) ||
-            (far > 37 && ['solid', 'foliage', 'fronds'].includes(obj.name))
+            (far > 16 && ['meadow', 'shadow', 'leaf', 'verge', 'litter'].includes(obj.name)) ||
+            (far > 60 && ['solid', 'foliage', 'fronds'].includes(obj.name))
           )
             continue;
         }

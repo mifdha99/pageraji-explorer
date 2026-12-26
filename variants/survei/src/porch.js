@@ -45,7 +45,7 @@ function wrap(){
   material('wrap',{map,emissiveMap:map});
 }
 function packet(p,x,y,z,w,h,cell){
-  const tone=[1.15,1.13,1.05];
+  const tone=[.48,.43,.38];
   const pt=(u,v)=>[x+(u-.5)*w,y+v*h,z+.019*sin(u*PI)+.015*sin(v*PI)];
   for(let i=0;i<3;i++){
     const a=i/3,b=(i+1)/3;
@@ -77,9 +77,9 @@ export function shopfront(p){
   });
   // A slightly slack printed vinyl sign and a simple shade.
   for(let j=0;j<32;j++){
-    const pt=u=>[-2.02+4.04*u,3.16-.045*sin(u*PI),5.185+.024*sin(u*24)];
+    const pt=u=>[-2.013+4.066*u,3.155-.051*sin(u*PI),5.185+.024*sin(u*24)];
     const a=j/32,b=(j+1)/32,L=pt(a),R=pt(b);
-    const low=v=>[v[0],v[1]-.86,v[2]+.078];
+    const low=v=>[v[0],v[1]-.818,v[2]+.078];
     p.face(low(L),low(R),R,L,'#ffffff','tokoBanner',null,[[a,0],[b,0],[b,1],[a,1]]);
   }
   for(const s of [-1,1]){
@@ -90,7 +90,18 @@ export function shopfront(p){
   }
   const sign=p.at(2.31,4.37);
   sign.box(0,4.19,0,1.436,.929,.033,'#326579');
-  for(const y of [3.79,4.59])sign.box(0,y,.026,1.32,.03,.012,'#e8e4cd');
+  for(const y of [3.79,4.59])sign.box(0,y,.027,1.32,.03,.013,'#e8e4cd');
+  // Abstract strokes preserve the observed colour and density without
+  // guessing the text on the small turquoise sign.
+  for(const side of [-1,1])sign.box(.672*side,4.19,.025,.018,.81,.012,'#cbdacc');
+  for(let row=0;row<4;row++){
+    for(let i=0;i<12;i++){
+      const w=.038+.033*(1+sin(row+i*19.8))*.5;
+      sign.box(-.57+i*.103,4.45-.16*row,.03,w,.084-.011*row,.017,row<2?'#c5d5ce':'#92b2b2');
+    }
+  }
+  sign.box(0,4.18,.029,1.307,.029,.016,'#b3c6c5');
+  sign.box(0,3.852,.029,1.255,.057,.016,'#789da7');
   // Goods in perspective, individual shelves and hanging strips of sachets.
   for(let k=0;k<4;k++)for(let i=0;i<9;i++){
     packet(p,-1.99+i*.206,.641+.49*k,2.346,.181,.218+.06*(.5+.5*sin(i+k)),(k*3+i)%8);
@@ -107,7 +118,7 @@ export function shopfront(p){
   for(let j=0;j<shopPlan.steps;j++){
     const q=p.at(.14,4.06+(j+.5)*shopPlan.tread);
     q.level=shopPlan.floor-(j+1)*shopPlan.rise-.136;
-    q.box(0,.068,0,3.26,.136,.295,[1.29,1.23,1.11],'cement',1.52);
+    q.box(0,.068,0,3.26,.136,.295,[1.43,1.32,1.19],'cement',1.52);
     q.box(0,.12,.014,3.29,.031,.302,[1.67,1.62,1.49],'cement',1.46);
   }
   const pillar=p.at(0,0);

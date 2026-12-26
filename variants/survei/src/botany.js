@@ -81,8 +81,8 @@ export class Plant{
     const H=h*.57;
     for(let i=0;i<8;i++){
       const a=i*2.399+r()*.5,t=i/7;
-      const L=h*(.21+.27*t)*(.85+.26*r()),lift=h*(.45+.23*r()),fall=h*(.09+.73*t);
-      const color=i===7?12:i<3?3:[10,6,7,17][Math.floor(4*r())];
+      const L=h*(.215+.235*t)*(.87+.23*r()),lift=h*(.427+.214*r()),fall=h*(.074+.647*t);
+      const color=i===7?12:i<3?9:[10,6,7,17][Math.floor(4*r())];
       const w=h*(.05+.029*r()),Y=H-.14*t;
       const dx=sin(a),dz=cos(a);
       // Individual ragged lobes share one curving central rib.
@@ -93,9 +93,9 @@ export class Plant{
           const u=j/cuts, light=.68+.46*u;
           const span=w*(.04+.96*sin(u*PI)**.57)*(.94+.09*r());
           const X=L*u*dx,Z=L*u*dz,yy=Y+lift*u-fall*u*u;
-          const flex=u*L*.55, base=this.flex.length;
+          const flex=u*u*L*.49, base=this.flex.length;
           this.vertex(X,yy,Z,color,light*1.37,.5,u,flex);
-          const split=j>3&&j<cuts-1&&r()<.22;
+          const split=j>4&&j<cuts-1&&r()<.16;
           const edge=side*span*(split?.22:1);
           this.vertex(X+dz*edge+.03*dx,yy-.22*span+side*span*.31*sin(u*4+i)+.014*sin(7*j),Z-dx*edge+.03*dz,
             color,light*(side>0?.78:.99),side>0?1:0,u,flex);
@@ -182,7 +182,9 @@ export function botany(scene,gpu){
     #include <begin_vertex>
     vec3 w=(modelMatrix*vec4(position,1.)).xyz;
     float a=seconds*(1.24+gust)+dot(w.xz,vec2(.78,.36));
-    float s=flex*gust*(sin(a)*.76+sin(a*2.13)*.19+sin(a*.55)*.28);
+    float ripple=.68+.22*sin(dot(w.xz,vec2(.24,.13))-seconds*.82)+.10*sin(a*.43+2.1);
+    float s=flex*gust*ripple*(sin(a)*.72+sin(a*2.13)*.17+sin(a*.55)*.27);
+    transformed.z+=flex*gust*.08*cos(a*2.83+position.y*.74);
     transformed.xz+=s*vec2(.66,.25);
     transformed.y-=abs(s)*.14;
     vec3 d=w-feet;
@@ -260,7 +262,7 @@ export function botany(scene,gpu){
       obj.visible=dist<(obj.userData.crown?21:8.4);
       if(!obj.visible||dist>14)continue;
       const phase=t*(1.24+wind.value)+x*.78+z*.36;
-      const gust=wind.value*(.66*sin(phase)+.19*sin(phase*2.13));
+      const gust=wind.value*(.72+.24*sin(x*.24+z*.13-t*.82))*(.67*sin(phase)+.19*sin(phase*2.13));
       for(let j=0,i=0;i<pos.length;i+=3,j++){
         const s=f[j]*gust;
         const dx=x+rest[i]-p.x,dz=z+rest[i+2]-p.z;
