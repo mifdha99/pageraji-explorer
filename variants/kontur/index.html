@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <title>Pageraji Explorer · Pageraji, Logawa &amp; Gunung Slamet</title>
+    <meta name="theme-color" content="#101e20" />
+    <meta
+      name="description"
+      content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 500 meter. Susuri jalan desa, tepi Kali Logawa dan lereng Slamet dalam satu peta. Atur jam dan cuaca untuk melihat perubahan suasana desa."
+    />
+    <link rel="icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body data-screen="home">
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="i-mark" viewBox="0 0 32 32">
+          <path d="M16 1 30 28 16 22 2 28Z" stroke="none" fill="currentColor" />
+          <path d="m16 12 0 10 -14 6Z" fill="#9a3809" stroke="none" />
+        </symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24">
+          <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+          <circle cx="12" cy="10" r="2.6" />
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24">
+          <path d="M3 7h7m5 0h6M3 17h11m5 0h2" />
+          <circle cx="12.5" cy="7" r="2.5" />
+          <circle cx="16.5" cy="17" r="2.5" />
+        </symbol>
+        <symbol id="i-size" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></symbol>
+        <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9 9 0 1 1 2 8" /></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></symbol>
+        <symbol id="i-run" viewBox="0 0 24 24">
+          <circle cx="15" cy="4" r="2" />
+          <path d="m5 11 3-4 5 1 3 4h4m-7-4-3 6 5 2 1 6m-6-8-3 5H2" />
+        </symbol>
+        <symbol id="i-mouse" viewBox="0 0 24 24">
+          <rect x="5" y="2" width="14" height="20" rx="7" />
+          <path d="M12 6v4" />
+        </symbol>
+        <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9Z" /></symbol>
+        <symbol id="i-muted" viewBox="0 0 24 24">
+          <use href="#i-audio" />
+          <path d="m16 10 5 5m0-5-5 5" />
+        </symbol>
+        <symbol id="i-sound" viewBox="0 0 24 24">
+          <use href="#i-audio" />
+          <path d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12" />
+        </symbol>
+        <symbol id="i-ext" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11" /></symbol>
+      </defs>
+    </svg>
+    <canvas id="view" aria-label="Lingkungan 3D Pageraji"></canvas>
+    <canvas id="weatherFX" aria-hidden="true"></canvas>
+    <div class="vignette"></div>
+    <header>
+      <div class="brand">
+        <svg><use href="#i-mark" /></svg>Pageraji <span>2025</span>
+      </div>
+      <div class="playing location">
+        <svg><use href="#i-pin" /></svg>
+        <div><b>Pageraji</b><small id="street">Cilongok, Banyumas</small></div>
+      </div>
+      <nav>
+        <button class="round" id="skyButton" aria-label="Waktu dan cuaca" title="Waktu dan cuaca" disabled>
+          <span id="skyGlyph"></span><span id="quickHour"></span>
+        </button>
+        <button class="round" id="audio" title="Suara alam" aria-label="Suara alam" aria-pressed="false">
+          <svg><use href="#i-muted" /></svg>
+        </button>
+        <button class="round" id="full" title="Layar penuh" aria-label="Layar penuh">
+          <svg><use href="#i-size" /></svg>
+        </button>
+        <button class="round playing" id="reset" title="Reset posisi (R)" aria-label="Reset posisi">
+          <svg><use href="#i-reset" /></svg>
+        </button>
+        <button class="round" id="menu" title="Pengaturan (Esc)" aria-label="Pengaturan">
+          <svg><use href="#i-menu" /></svg>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <div id="title">
+        <p class="place">
+          <svg><use href="#i-pin" /></svg> Cilongok<span>•</span>Banyumas
+        </p>
+        <h1>Pageraji<span>.</span></h1>
+        <p class="subtitle">
+          Kali Logawa<i></i>Gunung Slamet
+        </p>
+      </div>
+      <div id="launch">
+        <button id="play" class="primary" disabled>
+          <span>Mulai Jelajah</span><svg><use href="#i-arrow" /></svg>
+        </button>
+        <button hidden id="route85">Senja di Gedong Papak <span>▷</span></button>
+        <button id="beginFilm" disabled><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg>Survei &amp; sinematik</button>
+        <button class="trekStart" id="trekStart" disabled>Jalan otomatis ke puncak <span>↗</span></button>
+        <div id="loading" role="status">Memulai mesin 3D…</div>
+      </div>
+      <div class="hints">
+        <div class="wide">
+          <span><kbd>W A S D</kbd> Jalan</span
+          ><span
+            ><svg><use href="#i-mouse" /></svg> Seret kamera</span
+          ><span><kbd>Shift</kbd> Lari</span><span><kbd>B</kbd> Sepeda</span><span><kbd>C</kbd> Karakter</span>
+        </div>
+        <div class="touch">Gerak di kiri · Geser kanan untuk melihat · Tarik jauh untuk lari</div>
+      </div>
+      <button id="streetView" class="streetLink compare" disabled>
+        <svg><use href="#i-pin" /></svg>Arsip · Juni 2015
+      </button>
+    </main>
+    <div class="playing" id="hud">
+      <button id="visibility" aria-label="Sembunyikan kontrol untuk rekam layar" aria-pressed="false" title="Sembunyikan kontrol (H) · Ketuk layar dua kali untuk kembali">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M9.7 5.4Q17 3.8 22 12a21 21 0 0 1-3.2 3.9M6.4 6.4A22 22 0 0 0 2 12q6.5 10.1 15.5 5.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+      </button>
+      <button id="pov" aria-pressed="false" aria-label="Kamera orang pertama" title="Ganti kamera (V)">
+        <span>FPP</span>
+      </button>
+      <button id="glance" class="pad" aria-label="Tahan dan geser untuk menengok" aria-pressed="false" title="Tahan dan geser untuk menengok (Alt)">
+        <svg viewBox="0 0 24 24"><path d="M1.5 12Q12 -2 22.5 12Q12 26 1.5 12Z"/><circle cx="12" cy="12" r="3.6"/></svg>
+      </button>
+      <div id="moves">
+        <button class="pad" id="jump" aria-label="Lompat" title="Lompat (Spasi)">
+          <svg viewBox="0 0 32 32"><circle cx="16" cy="6" r="2.6"/><path d="m4 8 6 5 7-2 6-2 4-6m-11 8-3 8-4 5-6-1m10-4 9-2 4 7M17 29h13"/></svg><span>Lompat</span>
+        </button>
+        <button class="pad" id="duck" aria-pressed="false" aria-label="Jongkok" title="Jongkok (X)">
+          <svg viewBox="0 0 32 32"><circle cx="19" cy="5" r="2.6"/><path d="M17 10 9 19l12 1-1 8h5M9 19l6 6-10 3m11-17 4 4 7-2M14 11l-7 1-3 6"/></svg><span>Jongkok</span>
+        </button>
+        <button class="pad" id="prone" aria-pressed="false" aria-label="Tiarap" title="Tiarap (Z)">
+          <svg viewBox="0 0 32 32"><circle cx="23" cy="10.5" r="2.6"/><path d="M2 20l10-1 7-4 4 5 7-2M12 19l-5-4-5 1M2 25h28"/></svg><span>Tiarap</span>
+        </button>
+      </div>
+      <button id="portrait" class="action3d" aria-label="Lihat karakter" title="Lihat karakter (C)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 18q1-4 5-4t5 4"/><circle cx="12" cy="9" r="3"/></svg>
+        <span>Karakter</span>
+      </button>
+      <button id="bike" class="action3d" aria-label="Naik sepeda" title="Sepeda (B)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m5 16 4.5-8 3 8H5m7.5 0L17 8H9.5L8 5H6m13 11-3-12h3m-12 1h4"/></svg>
+        <span>Sepeda</span>
+      </button>
+      <output id="velocity" hidden></output>
+      <div id="dial">
+        <button
+          class="radar"
+          id="locate"
+          title="Buka peta dan pindah lokasi"
+          aria-label="Buka peta dan pindah lokasi"
+        >
+          <canvas id="map" width="512" height="512" aria-label="Minimap posisi, utara di atas"></canvas
+          ><b>U</b><span>⤢</span>
+        </button>
+        <div class="range"><span id="meters"></span> dari pusat</div>
+        <output id="destination" hidden></output>
+      </div>
+      <div id="hikeBar" hidden>
+        <button id="goTrip" type="button">▷ Jalan otomatis</button><button id="trekPanel" aria-label="Rute dan panorama">Rute <span>⌃</span></button>
+      </div>
+      <div id="routeSheet" hidden>
+        <div class="tripLine"><strong id="tripStop"></strong><button id="closeSheet" aria-label="Tutup rute">✕</button></div>
+        <p id="tripDesc"></p>
+        <input type="range" id="meter" aria-label="Pilih posisi di jalur permainan" min="0" max="10000">
+        <div id="postList"></div>
+        <div class="tripLine tripActions"><button id="inbound">Ke desa</button><button id="drone" aria-pressed="false">Panorama</button><button id="recordTrip">● Rekam</button><a id="downloadTrip" hidden>Unduh</a></div>
+        <small>Jalur simulasi · Jarak dipadatkan · Pilih pos untuk lompat langsung</small>
+      </div>
+      <div id="edge" hidden>Batas area eksplorasi</div>
+      <div class="touch" id="stick" aria-label="Joystick gerak"><svg viewBox="0 0 24 24"><path d="m5 16 7-6 7 6M5 10l7-6 7 6"/></svg><div id="knob"></div></div>
+      <button class="round touch" id="run" aria-pressed="false" aria-label="Lari">
+        <svg><use href="#i-run" /></svg><span>Lari</span>
+      </button>
+    </div>
+    <div id="cleanHint" role="status" hidden>Ketuk dua kali di tengah layar untuk menampilkan tombol</div>
+    <div id="introHint">Ketuk untuk langsung bermain</div>
+    <output id="performance" hidden></output>
+    <aside id="notice" role="alert" hidden></aside>
+    <footer>
+      <span class="playing source">Rekonstruksi · Perkiraan</span>
+      <span id="osm"
+        ><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+          >© OpenStreetMap contributors</a
+        >
+        · <button id="data">BIG · Copernicus</button></span
+      >
+      <span id="google" hidden><strong translate="no">Google Maps</strong> <span id="providers"></span></span>
+    </footer>
+    <dialog id="skyPanel" aria-labelledby="skyTitle">
+      <form method="dialog">
+        <button class="round" aria-label="Tutup cuaca">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </form>
+      <p class="overline">PAGERAJI · SIMULASI</p>
+      <h2 id="skyTitle">Waktu &amp; cuaca</h2>
+      <label class="row" for="minute"><span>Jam lokal</span><output id="hour"></output></label>
+      <input type="range" id="minute" min="0" max="1439" step="1" />
+      <div id="times" class="choices"></div>
+      <label class="row" for="cycle"
+        >Siklus waktu
+        <select id="cycle">
+          <option value="0">Jam tetap</option>
+          <option value="-1">Ikuti WIB</option>
+          <option value="10">1 hari dalam 10 menit</option>
+          <option value="30">1 hari dalam 30 menit</option>
+          <option value="60">1 hari dalam 1 jam</option>
+        </select>
+      </label>
+      <h3 class="row">Cuaca <span id="skyLabel"></span></h3>
+      <div id="skies" class="choices"></div>
+      <details id="custom">
+        <summary>Atur intensitas</summary>
+        <div id="intensity"></div>
+      </details>
+      <div class="actionRow">
+        <button id="defaultSky">Atur ulang</button
+        ><button class="primary" id="doneSky">
+          Selesai <svg><use href="#i-arrow" /></svg>
+        </button>
+      </div>
+    </dialog>
+    <dialog id="travel" aria-labelledby="mapTitle">
+      <form method="dialog">
+        <button class="round" aria-label="Tutup peta">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </form>
+      <p class="overline">PAGERAJI · LOGAWA · SLAMET</p>
+      <h2 id="mapTitle">Peta perjalanan</h2>
+      <section id="terrainProfile" hidden>
+        <div><b id="terrainNow"></b><span id="terrainDelta"></span></div>
+        <canvas id="terrainGraph" width="760" height="96" aria-label="Profil tanah sepanjang arah pandang"></canvas>
+        <small>Medan searah pandangan · Estimasi elevasi</small>
+      </section>
+      <div id="mapWrapper">
+        <canvas id="largeMap" width="810" height="810" aria-label="Peta area, utara di atas"></canvas><b>U</b>
+      </div>
+      <p class="legend85">Kontur desa tiap 5 m · Area lebih terang lebih tinggi &nbsp; / &nbsp; Kuning · Jalur ke puncak &nbsp; / &nbsp; Hijau · 100 m &nbsp; / &nbsp; Garis jingga · <a href="https://pageraji.desa.id/peta" target="_blank" rel="noopener">batas indikatif desa ↗</a></p><div class="pinInfo"><span id="pinLabel">Ketuk desa untuk melihat tinggi dan menandai tujuan.</span><button id="unpin" hidden>Hapus</button></div>
+      <div id="places" class="choices"></div>
+      <p class="guide">Pilih nama tempat untuk langsung berpindah. Penanda menunjukkan arah dan jarak lurus dari posisimu.</p>
+      <p class="mapCredit">© OpenStreetMap contributors · DEMNAS BIG · Copernicus</p>
+    </dialog>
+    <dialog id="panel">
+      <form method="dialog">
+        <button class="round" aria-label="Tutup">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </form>
+      <p class="overline">PAGERAJI · BANYUMAS</p>
+      <h2>Pengaturan</h2>
+      <button class="linkRow" id="climateMenu">
+        Waktu &amp; cuaca <svg><use href="#i-arrow" /></svg>
+      </button>
+      <button class="linkRow" id="studioMenu" disabled>Survei &amp; sinematik ↗</button>
+      <button class="linkRow playing" id="trailMenu">Rute desa ke puncak ↗</button>
+      <button class="linkRow playing" id="mapMenu">
+        Peta &amp; pindah lokasi <svg><use href="#i-arrow" /></svg>
+      </button>
+      <div id="cleanStart">
+        <label class="row" for="startHidden">Mulai tanpa tombol<input id="startHidden" type="checkbox" /></label>
+        <p>Untuk rekam layar. Ketuk dua kali di tengah layar atau tekan H untuk menampilkan tombol.</p>
+      </div>
+      <h3>Kualitas grafis</h3><p id="pocoInfo"></p>
+      <div id="quality"><button>Rendah</button><button>Sedang</button><button>Tinggi</button></div>
+      <label class="row" for="natural">Efek cahaya ekstra<input id="natural" type="checkbox" checked /></label>
+      <label class="row" for="life">Aktivitas desa<input id="life" type="checkbox" checked /></label>
+      <label class="row" for="zoom">Jarak kamera <output id="zoomOut"></output></label
+      ><input id="zoom" type="range" step=".05" />
+      <label class="row" for="sense">Sensitivitas kamera <output id="senseOut">100%</output></label>
+      <input id="sense" type="range" min="40" max="200" step="5" value="100" />
+      <label class="row">Tampilkan FPS dan diagnostik<input id="debug" type="checkbox" /></label>
+      <div class="guide wide">
+        WASD atau panah untuk bergerak. Shift untuk lari, = untuk lari otomatis, Spasi untuk lompat,
+        X untuk jongkok dan Z untuk tiarap. Seret untuk melihat, tahan Alt sambil menyeret untuk menengok,
+        gulir untuk zoom. B untuk sepeda, W kayuh, A/D belok, S rem. C untuk melihat karakter,
+        V untuk ganti kamera, R untuk reset, H untuk sembunyikan atau tampilkan tombol dan Esc untuk menu.
+      </div>
+      <div class="guide touch">
+        Gerak dengan jempol kiri, geser kanan untuk mengarahkan kamera. Tarik joystick ke atas melewati
+        lingkaran untuk sprint. Tarik hingga ikon Lari untuk lari otomatis. Ketuk joystick untuk berhenti.
+        Ketuk mata dicoret untuk menyembunyikan tombol. Ketuk dua kali di tengah layar untuk kembali. Tahan dan geser ikon mata untuk menengok. Ketuk lagi Jongkok atau Tiarap untuk berdiri.
+        Cubit untuk zoom. FPP dan TPP mengganti kamera. Di sepeda, dorong ke atas untuk kayuh,
+        ke samping untuk belok dan ke bawah untuk rem.
+      </div>
+      <details id="info">
+        <summary>Data lokasi dan batas akurasi</summary>
+        <p id="accuracy">
+          Rute kuning menuju Logawa dan Slamet memakai jarak dan ketinggian permainan. Jalur luar desa, jembatan, serta batu merupakan ilustrasi. Rekonstruksi memakai jalan dan 393 tapak bangunan dari OpenStreetMap, termasuk latar di luar radius
+          500 m. Satu ruas di timur digeser sekitar 2,5 m agar dapat dilalui. Lima bangunan di sekitar simpang
+          ditata khusus dengan acuan visual Juni 2015. Dinding 65 bangunan mengikuti poligon yang tidak
+          beraturan. Fasad, tinggi, talud, selokan, vegetasi dan kendaraan masih perkiraan. Fasad Toko GP dan rumah hijau diperkirakan dari survei. Barang dagangan, pergerakan motor, hewan dan suara merupakan ilustrasi. Lebar model gang
+          2,48 m dan jalan utama 4,5 m dengan pelebaran hingga 5 m di ujung utara. Toko, pagar, talud dan gerbang utara mengacu pada
+          <a href="https://dpubanyumas.anindyakarya.co.id/jalan/jalan_detail/85" target="_blank" rel="noopener">survei DPU ruas 85</a>
+          tahun 2024–2025. Posisi dan ukuran objek diperkirakan. Kondisi 2026 belum terverifikasi.
+          <a href="https://drive.google.com/file/d/14S-GLZCGOcI5ie27oNWDeloshmxx9Rov/view" target="_blank" rel="noopener">Foto survei 2025, halaman 3–5 ↗</a> Waktu dan cuaca disimulasikan. Posisi kamera Google berbeda dari
+          simpang OSM. Permukaan fotorealistis Google belum terverifikasi di sini.
+        </p>
+        <p>
+          Pin
+          <a href="https://maps.app.goo.gl/geyBQpmmN2dJGSGz9" rel="noopener" target="_blank"
+            >−7.4009092, 109.1586991</a
+          >. Medan desa diolah dari DEMNAS Badan Informasi Geospasial (sampel sekitar 16,6 m) dan Copernicus GLO-30. Tinggi aspal, selokan, talud dan halaman merupakan estimasi. <a href="https://www.google.com/maps/@-7.4009092,109.1586991,16z/data=!5m1!1e4?hl=id" target="_blank" rel="noopener">Bandingkan dengan Google Maps ↗</a>
+        </p>
+        <p lang="en">
+          Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space
+          GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+        </p>
+        <a
+          href="https://github.com/mifdha99/pageraji-explorer#data-dan-lisensi"
+          rel="noopener"
+          target="_blank"
+          >Sumber dan lisensi ↗</a
+        >
+      </details>
+      <button id="studyMenu" class="streetLink compare" disabled>Arsip · Juni 2015</button>
+      <a class="streetLink nearby" target="_blank" rel="noopener"
+        >Street View di dekat karakter <svg><use href="#i-ext" /></svg
+      ></a>
+      <button class="primary" id="resume">Kembali</button>
+    </dialog>
+    <section id="study" hidden aria-label="Bandingkan dengan panorama">
+      <div class="studyBar">
+        <div class="studyTitle">Jl. Gedong Papak <small>Arsip pembanding · Juni 2015</small></div>
+        <div class="switch">
+          <button id="local" aria-pressed="true">Model 3D</button>
+          <button id="original" aria-pressed="false">Street View ↗</button>
+        </div>
+        <a
+          id="googleLink"
+          target="_blank"
+          rel="noopener"
+          aria-label="Buka Juni 2015 di Google Maps"
+          title="Buka di Google Maps"
+        >
+          <svg><use href="#i-ext" /></svg>
+        </a>
+        <button class="round" id="leaveStudy" aria-label="Kembali ke jelajah">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <nav id="directions" aria-label="Titik pembanding"></nav>
+      <div id="reference" hidden></div>
+      <div id="caption">
+        <span>Rekonstruksi perkiraan · Geser untuk melihat sekitar</span
+        ><button id="exploreHere">Jelajah dari sini</button>
+      </div>
+    </section>
+    <section id="studio" hidden aria-label="Studio Gedong Papak">
+      <div id="stage"></div>
+      <aside>
+        <div class="studioTop"><span>GEDONG PAPAK &nbsp; / &nbsp; 85</span><button id="leaveFilm" aria-label="Tutup studio">×</button></div>
+        <h2>Survei &amp; sinematik</h2>
+        <label>Lintasan<select id="shot"></select></label>
+        <div class="filmRow"><label>Waktu<select id="movieHour"><option value="696">Survei</option></select></label><label>Cuaca<select id="mood"></select></label></div>
+        <div class="filmRow"><label>Rasio gambar<select id="aspect"><option value="1.3333333333333333">4:3 · Foto DPU</option><option value="1.7777777777777777">16:9 · Lanskap</option><option value="0.5625">9:16 · Potret</option></select></label>
+          <label>Aktivitas<select id="filmLife"><option value="off">Tanpa warga</option><option value="on">Simulasi desa</option></select></label></div>
+        <div class="filmRow"><button id="runFilm">Putar</button><input id="scrub" aria-label="Posisi kamera" type="range" min="0" max="1000" value="0"><output id="readFilm"></output></div>
+        <div class="filmRow"><button id="saveFilm">Rekam video</button><button id="walkFilm">Jelajah di sini</button></div>
+        <a id="saved" hidden>Unduh</a>
+        <p id="movieState" role="status"></p>
+        <p id="sceneNote"></p>
+        <a id="dpu" target="_blank" rel="noopener">Buka foto DPU 2025 ↗</a>
+        <small>© OpenStreetMap contributors · BIG · Copernicus<br>Rekonstruksi perkiraan · 100 m / 500 m</small>
+      </aside>
+    </section>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
