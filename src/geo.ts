@@ -81,7 +81,18 @@ export function blockedSamples(step = 0.25) {
 export function roadDistance(x: number, z: number) {
   return nearestRoad(x, z).gap;
 }
+// Flooded plots have level water and a raised narrow mud bank.
+const paddies: { x: number; z: number; y: number; c: number; s: number }[] = [];
+export function paddySurface(x: number, z: number, y: number, yaw: number) {
+  paddies.push({ x, z, y, c: Math.cos(yaw), s: Math.sin(yaw) });
+}
 export function groundY(x: number, z: number) {
+  for (const p of paddies) {
+    const dx = x-p.x, dz = z-p.z;
+    if (Math.abs(dx) > 4.4 || Math.abs(dz) > 4.4) continue;
+    const edge = Math.max(Math.abs(dx*p.c-dz*p.s), Math.abs(dx*p.s+dz*p.c));
+    if (edge <= 3) return Math.max(height(x,z),p.y + .18*clamp((edge-2.7)/.17,0,1));
+  }
   const deck=entranceY(x,z);
   if(Number.isFinite(deck))return Math.max(height(x,z)+.04,deck);
   const { gap, idx,u,v } = nearestRoad(x, z);
@@ -224,6 +235,7 @@ export function foliageLimit(
   return limit;
 }
 export function foundations() {
+  paddies.length = 0;
   leaves.length = 0;
   colliders.length = 0;
   for (const b of homes) {
