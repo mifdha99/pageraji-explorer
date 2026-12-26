@@ -369,6 +369,7 @@ export function gardens() {
       z = westZ(x) - (2.91+.58*Math.floor(j/65));
     // Keep two RNG draws per cluster so the rest of the village stays fixed.
     const size = rnd(0.225, 0.61), yaw = rnd(0, pi);
+    if(x+.84*size>.27)continue; // Stop at the shop driveway.
     const lush = 0.81 + 0.19 * sin(1.86*x - 0.96*z);
     sprig(x, -0.035, z, size*1.68, size*lush, yaw, 0.15*cos(j*2.4), 2,
       [0.51*lush, 0.72*lush, 0.62*lush], 0.084, 'meadow');
@@ -401,8 +402,11 @@ export function gardens() {
   }
   for (const x of [3.75, -3.79, -8.76]) bush(x, westZ(x) + 2.25, rnd(0.71, 1.255), true, 0.326);
   for (let i = -18; i < 5; i += 0.773) {
-    if (i < -6.19 || i > 2.15) bush(i, westZ(i) - rnd(3.81, 4.07), rnd(0.412, 1.186));
-    if (i < 3.3) bush(i, westZ(i) - rnd(2.741, 3.28), rnd(0.23, 0.517));
+    // The legacy verge continued through the shop apron. Turn its end
+    // along the planted boundary while retaining all other plant anchors.
+    const edge = i>0?-.37-.14*cos(i*3):i;
+    if (i < -6.19 || i > 2.15) bush(edge, westZ(edge) - rnd(3.81, 4.07) - Math.max(0,i)*.79, rnd(0.412, 1.186));
+    if (i < 3.3) bush(edge, westZ(edge) - rnd(2.741, 3.28) - Math.max(0,i)*.72, rnd(0.23, 0.517));
   }
   // Near margins visible at the three reference stations.
  for(const [z,o,h] of [[2,4.5,4.2],[-39.4,5,3.5],[86.5,7,4.4]])banana(mainX(z)+o,z,h);
