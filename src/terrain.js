@@ -1,3 +1,4 @@
+import { inVillageYard } from './villageLayout';
 import { roadHalf, roadDrop } from './section';
 import * as T from 'three';
 import { mats, meshes } from './kit.js';
@@ -183,7 +184,7 @@ function strip({ path, width }, id) {
         lamp = l + 36;
         if (dist(X, Z) > 137) {
           const [px, , pz] = pt(edgeWidth + 1.42);
-          if (roadDistance(px, pz) > 0.28 && !obstacle(px, pz, 0.4)) {
+          if (!inVillageYard(px,pz) && roadDistance(px, pz) > 0.28 && !obstacle(px, pz, 0.4)) {
             const pole = new Plot(px, pz, Math.atan2(-n.x, -n.z));
             pole.post(0, 0, 0.102, 6.2, '#928473', 6);
             pole.block(0, 0, 0.19, 0.19, 6.2);
