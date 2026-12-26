@@ -2,11 +2,11 @@
 // OSM centre line and the visible landmarks. Do not move the basemap to the GPS.
 import { toMeters, mainX, westZ, groundY, obstacle, roadDistance } from './geo';
 export const stations = [
- {id:'1100',title:'Rumah hijau',raw:[-7.4017076,109.1585063],minute:695,z:97.2,offset:.06,heading:4.2,tilt:-.9,fov:65,eye:1.68,
+ {id:'1100',title:'Rumah hijau',raw:[-7.4017076,109.1585063],minute:695,z:97.2,offset:.36,heading:2.15,tilt:3.80,fov:60,eye:1.56,
   note:'Atap pelana di kiri, talud dan pagar tanaman di kanan. Tapak rumah masih dugaan.'},
- {id:'1200',title:'Toko GP',raw:[-7.4008282,109.1586699],minute:696,z:5.25,offset:.42,heading:9.4,tilt:-1.65,fov:62,eye:1.66,
+ {id:'1200',title:'Toko GP',raw:[-7.4008282,109.1586699],minute:696,z:5.25,offset:.42,heading:9.28,tilt:3.30,fov:62,eye:1.58,
   note:'Toko di mulut gang, papan merah dan dinding berventilasi. Denah toko ditaksir terpisah dari rumah lama.'},
- {id:'1300',title:'Pagar putih',raw:[-7.4005421,109.1587141],minute:697,z:-36.3,offset:.07,heading:7,tilt:-.3,fov:62,eye:1.63,
+ {id:'1300',title:'Pagar putih',raw:[-7.4005421,109.1587141],minute:697,z:-36.3,offset:.46,heading:6.90,tilt:5.32,fov:62,eye:1.42,
   note:'Pagar bersegmen di kiri dan tajuk rapat di kanan. Panjang, tinggi dan posisi ujung pagar diperkirakan.'}
 ].map(s=>{
  const [x,z]=toMeters(s.raw[0],s.raw[1]);
@@ -22,7 +22,7 @@ export function filmPose(id:string,t:number){
  if(s){
   const z=s.z-k*(id==='1200'?9:13), x=mainX(z)+s.offset;
   const heading=id==='1200'?s.heading-46*k*k:s.heading+(id==='1100'?-12: -10)*k;
-  return {portraitOffset:id==='1200'?-16*(1-k):id==='1100'?-10:-7,x,z,y:groundY(x,z)+s.eye,heading,tilt:s.tilt+(id==='1200'?6:1.7)*k,fov:s.fov};
+  return {portraitOffset:id==='1200'?-16*(1-k):id==='1100'?-10:-7,x,z,y:groundY(x,z)+s.eye,heading,tilt:s.tilt+(id==='1200'?1.36:-2.4)*k,fov:s.fov};
  }
  const lane=id==='west',z=lane?westZ(4-25*k):-9-51*k,x=lane?4-25*k:mainX(z);
  const heading=lane?270+Math.atan((westZ(x)-westZ(x-3))/3)*rad:Math.atan((mainX(z-3)-x)/3)*rad;

@@ -54,13 +54,6 @@ export function shop() {
   p.rod([2.51,4.4,4.05],[3.42,4.84,4.52],.032,.032,'#454644');
   p.bulb(3.47,4.78,4.53,.19,.11,.13,'#4b5051');
   p.ao(0,3.65,5.48,.72,.244);
-  const approach = new Plot(3.23,-9.26,-.13);
-  // Small quads drape the forecourt across the graded surface.
-  for(let a=-12;a<12;a++) for(let b=-10;b<16;b++){
-    const x=a*.25,z=b*.25;
-    approach.face([x,.041,z+.25],[x+.25,.041,z+.25],[x+.25,.041,z],[x,.041,z],
-      [1.75,1.6,1.48],'gravel',null,[[x,z+.25],[x+.25,z+.25],[x+.25,z],[x,z]].map(([u,v])=>[u/3,v/3]));
-  }
 }
 
 function verge(from,to,side,type) {

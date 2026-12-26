@@ -11,6 +11,7 @@ import { vehicles } from './vehicles.js';
 import { roadMirror } from './reflections.js';
 import { atmosphere } from './atmosphere.js';
 import { buildings, utilities, outerHomes } from './buildings.js';
+import { roadMargins } from './corridor.js';
 import { drainage } from './drainage.js';
 import { gardens, outerGardens, plantEdges, orchardGaps } from './garden.js';
 import { ground, lights, sky } from './terrain.js';
@@ -57,6 +58,7 @@ export async function createWorld(
   ground(scene);
   seedForLayer(10876);
   drainage();
+  roadMargins();
   flush(scene);
   await next('Menempatkan bangunan dan penghalang…');
   seedForLayer(126483);

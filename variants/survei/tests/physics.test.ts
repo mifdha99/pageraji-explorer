@@ -432,7 +432,8 @@ test('tapak tak beraturan, sudut dalam dan garis dinding mengikuti poligon', () 
 import {runs,drainXZ,crossings,roadHalf,grading} from '../src/section';
 test('lebar simpang, penampang saluran, lereng kebun dan pelat penyeberangan',()=>{
   approx(roadHalf(0,2.25,0,-100)*2,4.5);
-  approx(roadHalf(0,2.25,0,-459)*2,5);
+  // 5 m applies at STA 0+000 outside the scene, not 1+700.
+  approx(roadHalf(0,2.25,0,-459)*2,4.5);
   approx(roadHalf(1,1.24,-32,0)*2,2.48);
   assert(roadHalf(1,1.24,6,0)>1.4);
   assert(runs.length>30);

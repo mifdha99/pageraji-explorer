@@ -2,6 +2,9 @@
 // before GPU batching. No avatar photos, music, Google layers or survey images.
 import {Scene} from 'three';
 import {meshes,mats,seedForLayer,flush,textureLoads,textureErrors} from '../src/kit';
+import {roadMargins} from '../src/corridor';
+import {sections} from '../src/ribbon';
+import {access} from '../src/section';
 import {ground} from '../src/terrain';
 import {drainage} from '../src/drainage';
 import {house,outerHouse,utilities,junction,fence} from '../src/buildings';
@@ -40,6 +43,7 @@ window.extract=async()=>{
  }
  seedForLayer(71979);ground(scene);take('01 • Medan dan jalan');
  seedForLayer(10876);drainage();take('02 • Saluran');
+ roadMargins();take('18 • Tepi dan akses','Ambang, bahu dan akses');
  seedForLayer(126483);homes.slice(0,originalCount).forEach(building);
  fence();junction();take('05 • Simpang','Gang barat');
  shop();take('06 • Toko GP','STA 1+200');
@@ -63,8 +67,8 @@ window.extract=async()=>{
   const plant=new Plant(45190+block);
   for(let j=0;j<92;j++)for(const sign of [-1,1]){
    const z=block*10+j*10/92;
-   if((z<1&&z>-22&&sign<0)||(sign>0&&z>86.5&&z<90))continue;
-   for(const w of [2.7,3.52]){
+   if(access(sign,z))continue;
+   for(const w of [2.77,3.59]){
     const x=mainX(z)+sign*(w+.085*Math.sin(j*4.16+w));
     if(!obstacle(x,z,.059))plant.grass(x,groundY(x,z)-.02,z,.225+.097*Math.sin(z*1.75+w)+.05*Math.sin(z*17),4);
    }
@@ -83,7 +87,20 @@ window.extract=async()=>{
  const coords=p=>[p[0],-p[1],regionalHeight(...p)+.09];
  const markers=stations.map(s=>({...s,camera:filmPose(s.id,0),gps:coords([s.rawX,s.rawZ])}));
  const paths=shots.map(s=>({...s,keys:Array.from({length:49},(_,i)=>filmPose(s.id,i/48))}));
- const meta={textures,plots,markers,paths,boundary:boundary.map(coords),axes:roads.map(r=>r.path.map(coords)),test:testPaths(),roadTest:blockedSamples(),entries:[]};
+ const guides={};
+ for (const i of [0,1]){
+   const r=roads[i],rows=sections(r.path,r.width,i);
+   for(const side of [-1,1]){
+     const name=(i?'Gang':'Gedong Papak')+(side>0?' • A':' • B');
+     guides[name]=rows.map(row=>{const [x,h,z]=row.point(side*row.w);return [x,-z,groundY(x,z)+.078]});
+   }
+   if(!i)for(const m of markers){
+      const r=rows.reduce((a,b)=>Math.abs(a.Z-m.z)<Math.abs(b.Z-m.z)?a:b);
+      const u=r.w/Math.hypot(r.nx,r.nz);
+      guides['Lebar 4,50 m • STA '+m.id]=[-1,1].map(s=>[r.X+s*u*r.nx,-(r.Z+s*u*r.nz),regionalHeight(r.X,r.Z)+.24]);
+   }
+ }
+ const meta={guides,textures,plots,markers,paths,boundary:boundary.map(coords),axes:roads.map(r=>r.path.map(coords)),test:testPaths(),roadTest:blockedSamples(),entries:[]};
  let chunk=new Uint8Array(1500000),offset=0;
  async function send(){
   let s='';for(let i=0;i<offset;i+=32768)s+=String.fromCharCode(...chunk.subarray(i,Math.min(i+32768,offset)));

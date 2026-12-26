@@ -232,6 +232,13 @@ export function software(canvas) {
           G *= tx[k + 1];
           B *= tx[k + 2];
           if (cut === 0) A *= tx[k + 3] / 255;
+          if(road){
+            // Reduce the repeating dark cracks of the source scan on
+            // well-maintained asphalt. Retain illumination and wetness.
+            R=.58*R+.42*rt*137;
+            G=.58*G+.42*gt*124;
+            B=.58*B+.42*bt*102;
+          }
           if (road && weather.water > 0.02) {
             const patch =
               Math.sin(U * 14 + V * 5) + Math.sin(V * 13 - U * 2) + Math.sin(U * 67 + V * 38) * 0.19;

@@ -14,7 +14,7 @@ function channel(r,earth=false){
   for(let j=0;j<n;j++){
     const a=r.start+(r.end-r.start)*j/n,b=r.start+(r.end-r.start)*(j+1)/n;
     const f=drainScale(r,a),g=drainScale(r,b);
-    const w=earth?.128:.184, A=-r.depth*.55*f+.012,B=-r.depth*.55*g+.012;
+    const w=earth?.091:.184, A=-r.depth*.55*f+.012,B=-r.depth*.55*g+.012;
     const line=(q,h,k)=>[pt(a,q,h),pt(b,q,k)];
     function band(q,h,k,Q,H,K,color,tex='solid',tile=[1,1]){
       const [l,r]=line(q,h,k),[L,R]=line(Q,H,K);
@@ -29,7 +29,13 @@ function channel(r,earth=false){
     }
     if(earth){
       for(const s of [-1,1]){
-        band(s*.11,A-.018,B-.018,s*.40,.005,.005,[[.16,.12,.076],[.18,.13,.09],[.72,.64,.46],[.69,.63,.46]],'gravel',[.45,.39]);
+        // Two strata give a darker wet toe and an irregular grass lip.
+        const lip=t=>.28+.044*Math.sin(2.14*t+s)+.022*Math.sin(7.34*t);
+        const inner=pt(a,s*lip(a),-.043), next=pt(b,s*lip(b),-.043);
+        root.face(pt(a,s*.084,A-.018),pt(b,s*.084,B-.018),next,inner,
+          [[.17,.14,.092],[.19,.15,.09],[.86,.78,.48],[.77,.67,.46]],'gravel',[.51,.28]);
+        root.face(inner,next,pt(b,s*.439,.004),pt(a,s*.439,.004),
+          [[.47,.56,.32],[.42,.53,.29],[1.18,1.43,.84],[1.12,1.29,.8]],'grass',[.19,.1]);
       }
       continue;
     }

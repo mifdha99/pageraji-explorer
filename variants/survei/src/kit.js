@@ -193,7 +193,8 @@ paving.onBeforeCompile = (shader) => {
  float noiseField=patchAt(p*vec2(4.,1.8))*.6+patchAt(p*vec2(11.,6.))*.26+patchAt(p*58.)*.14;
  float puddle=water*smoothstep(.435,.64,noiseField-.092*stone);
  float tone=dot(diffuseColor.rgb, vec3(.22,.68,.10));
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tone*.99,tone,tone*.99),.64);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tone*1.073,tone,tone*.898),.54);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.184,.158,.126)*vColor.rgb,.22);
  diffuseColor.rgb*=clamp(.60+stone*4.4+noiseField*.34,.59,1.62)*(1.-water*.28-puddle*.23);
  `,
       )

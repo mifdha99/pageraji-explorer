@@ -62,12 +62,5 @@ export function surveyedEdges(){
  end.box(0,.26,0,5.8,.76,.32,'#777263','cement',2);
  wall(end,0,0,.17,5.79,.64,true,[.89,.89,.83]);
  end.block(0,0,5.8,.34,.68);
- // Short apron bridging the drain at the visible access.
- for(let j=0;j<10;j++){
-  const z=86.9+j*.25,p=new Plot(mainX(z)+3.64,z,-.149);
-  p.ground(0,0,2.7,.266,[1.23,1.14,.96],'gravel',.039,2);
- }
- const pole=new Plot(mainX(-44.1)-3.12,-44.1);
- pole.box(.12,2.44,.04,.345,.51,.24,'#bdbfba');
- for(let i=0;i<3;i++)pole.box(.14,2.27+.154*i,.165,.051,.05,.02,'#444645');
+
 }

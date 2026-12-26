@@ -287,6 +287,7 @@ export function junction() {
   // Dressed earth beds, with short strips that follow changes of grade.
   for (let i = 0; i < 102; i++) {
     const x = -14.6 + 0.197 * i;
+    if(x>0)continue;
     const sw = new Plot(x, westZ(x) - 2.369, lane);
     sw.ground(0, 0, 0.202, 0.224, [0.459, 0.44, 0.387], 'gravel', 0.017, 2.3);
     if (i % 3 === 0) sw.bulb(0, 0.038, rnd(-0.29, 0.27), 0.089, 0.057, 0.071, '#6e654c');
@@ -408,7 +409,7 @@ export function buildings(visit=house) {
 }
 export function utilities() {
   const sequences = [
-    [-145, -111, -81, -44.1, -18, 18, 42, 66, 96, 120, 143].map((z) => [mainX(z) - 2.87, z]),
+    [-145, -111, -81, -44.1, -18, 18, 42, 66, 96, 120, 143].map((z) => [mainX(z) - (z===-44.1?3.48:2.87), z]),
     [-117, -93, -63, -39].map((x) => [x, westZ(x) + 2.37]),
   ];
   for (const list of sequences)
@@ -423,7 +424,18 @@ export function utilities() {
         p.rod([0, 0.31 * n, 0], [0, 0.31 * n + 0.305, 0], 0.153, 0.154, c, 8);
       }
       const lane = list === sequences[1];
-      if (i % 2 === 1 || lane) {
+      if(z===-44.1){
+        // A service box, two mounting bands and a loop down into it.
+        p.box(.095,2.72,.089,.31,.473,.135,'#cbcabe');
+        p.box(.095,2.962,.10,.34,.036,.16,'#a4a393');
+        for(const h of [2.54,2.88,3.36]){
+          p.rod([0,h,0],[0,h+.036,0],.105,.105,'#949684',9);
+        }
+        for(const h of [2.57,2.71,2.85])p.box(.098,h,.159,.036,.036,.016,'#303b35');
+        const cable=[[.14,2.95,.108],[.2,3.12,.102],[.18,3.25,.09],[.1,3.43,.03],[.086,5.51,.02]];
+        for(let v=1;v<cable.length;v++)p.rod(cable[v-1],cable[v],.013,.013,'#373832',5);
+      }
+      if ((i % 2 === 1 && z!==-44.1) || lane) {
         const arm = lane ? p.at(0, 0, Math.PI * 0.5) : p;
         const baseY = lane ? 4.63 : 5.8;
         arm.rod([0, baseY, 0], [1.67, baseY + 0.5, 0], 0.037, 0.037, '#504d44');

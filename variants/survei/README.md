@@ -10,6 +10,17 @@ Gunakan joystick kiri dan geser kamera di kanan. Pada komputer gunakan WASD, ser
 
 Buka **Survei & sinematik** dari beranda atau pengaturan. Pilih lintasan dan geser waktu kamera ke awal untuk membandingkan komposisi dengan PDF DPU. Rasio 4:3 mengikuti lembar foto. Format 9:16 dan 16:9 memakai penyesuaian bingkai. Rekam video menjalankan lintasan dari awal dan menawarkan unduhan tanpa audio. Hasil mengikuti dukungan MediaRecorder dan laju gambar perangkat. Berkas berukuran 720 × 1280, 1280 × 720 atau 960 × 720. Resolusi detail sumber bisa lebih rendah. Aktivitas bergerak dan avatar disembunyikan dalam studio.
 
+## Penampang dan luas jalan
+
+Stripmap DPU ruas 85 tahun 2025 mencatat aspal 4,50 m pada STA 0+100 sampai 1+700. Bagian 5 m terletak di awal ruas, di luar cakupan jelajah. Penampang diukur tegak lurus terhadap sumbu, termasuk di titik belok. Bahu, mulut gang, ambang dan halaman memiliki permukaan tersendiri. Lebar bahu diperkirakan 0,34 m tiap sisi. Lebar gang barat 2,48 m dengan bukaan nominal hingga 3,64 m sebelum dipotong mengikuti tepi miring jalan. Angka gang, profil melintang dan lebar bahu perlu pengukuran lapangan.
+
+| Radius dari pusat | Panjang sumbu Gedong Papak | Luas aspal model |
+| --- | ---: | ---: |
+| 100 m | 199,45 m | 897,46 m² |
+| 500 m | 966,92 m | 4.351,13 m² |
+
+Luas proyeksi horizontal dihitung dari dua garis tepi model yang dipotong sesuai lingkaran dan ujung ruas. Nilai 500 m sudah mencakup 100 m. Keduanya mengecualikan cabang, bahu dan halaman. Di Blender, buka koleksi 14 untuk memeriksa garis tepi dan tiga dimensi melintang. Koleksi 17 berisi kamera pembanding dan koleksi 18 berisi ambang serta akses. Pemetaan lebar dan ketinggian diuji di tests/road.test.ts.
+
 ## Batas akurasi
 
 | Acuan DPU 19 September 2025 | Yang terlihat | Interpretasi model |

@@ -1,3 +1,4 @@
+import {settings} from './config';
 import area from './area.json';
 import outer from './outer.json';
 const street = outer.main,
@@ -34,18 +35,45 @@ export function grading(x: number, z: number) {
   return roadsides(x,z,m,l) + yard*(1-.88*apron) - gutter*(1-apron);
 }
 
-// The survey notes a wider paved section at the northern junction. Only
-// the endpoint widths are known. The taper and lane bellmouth are inferred.
-export function roadHalf(id:number, half:number, x:number, z:number) {
-  if(id===0)return half+.25*ramp(-z,428,458);
-  if(id===1){
-    const k=ramp(x,3.7,6.72);
-    return half+.64*k*k*k;
-  }
-  return half;
+// Stripmap 85 (2025) shows 4.50 m between STA 0+100 and 1+700.
+// Only the southern 0+000–0+100 is 5 m wide, outside the model extent.
+// The western lane flares into an inferred 3.64 m opening at the main edge.
+export const mainHalf = settings.roads.main / 2;
+export const laneHalf = settings.roads.west / 2;
+export const seamX = west[1][0] - mainHalf;
+const ease=(k:number)=>k*k*(3-2*k);
+export function roadHalf(id:number, half:number, x:number, _z:number) {
+  return id===1?half+.58*ease(ramp(x,4.08,seamX)):half;
 }
+export const shoulderWidth=(id:number)=>id===0?.34:id===1?.32:.52;
+export const roadTop=(id:number)=>id===0?.042:id===1?.039:.034-id*.00034;
 export function roadDrop(id:number, lateral:number, half:number) {
   return (id===0?.022:id===1?.016:.01)*Math.min(1,Math.abs(lateral)/half)**1.65;
+}
+export function surfaceY(id:number, gap:number, half:number) {
+  const h=roadTop(id)-roadDrop(id,half+gap,half);
+  return gap<=0?h:h*ramp(gap,shoulderWidth(id)+.04,0);
+}
+// Main road runs north–south. Convert a perpendicular offset to easting
+// at a fixed northing, including on sloped sections of the alignment.
+export function mainEdge(z:number,side:number,extra=0) {
+ const slope=(mainX(z+.02)-mainX(z-.02))/.04;
+ return mainX(z)+side*(mainHalf+extra)*Math.hypot(1,slope);
+}
+export const access=(side:number,z:number)=>side<0?
+   (z>-22.8&&z<.35)||(z>87.45&&z<92.9)||(z>-28.5&&z< -24.9):
+   (z>86.35&&z<89.85)||(z>26&&z<40);
+export function keepClear(x:number,z:number){
+  const side=Math.sign(x-mainX(z));
+  return access(side,z)&&Math.abs(x-mainX(z))<7.15;
+}
+// Surface changes at the shop are separate from the paved main road.
+export function courtyard(x:number,z:number) {
+ if(z< -13 || z> -4 || x<.1 || x>8)return 0;
+ const gap=mainEdge(z,-1)-x;
+ const d=westZ(x)-z;
+ if(d<roadHalf(1,laneHalf,x,z)*1.015)return 0;
+ return .032*ramp(gap,0,.46)*ramp(x,.1,1.15)*ramp(-z,12.4,11.7);
 }
 
 // Signed offset from the road axis. Breaks leave room for access across
@@ -54,13 +82,13 @@ export interface Run {lane:boolean; side:number; start:number; end:number; offse
 export const runs:Run[]=[];
 function reach(lane:boolean,side:number,intervals:number[][]){
   for (const [start,end] of intervals)
-    runs.push({lane,side,start,end,offset:lane?2.10:3.06,depth:lane?.316:.377});
+    runs.push({lane,side,start,end,offset:lane?2.10:3.06,depth:lane?.316:.33});
 }
-reach(false,1,[[-443,-411],[-393,-341],[-318,-298],[-276,-245],[-225,-211],[-191,-173],[-141,-107],
- [-100,-76],[-72,-42],[-38,-17],[-13,5],[9,22],[42,65],[69,86.6],[119,158],[163,211],
+reach(false,1,[[-382,-341],[-318,-298],[-276,-245],[-225,-211],[-191,-173],[-141,-107],
+ [-100,-76],[-72,-42],[-38,-17],[-13,5],[9,22],[42,65],[69,86.82],[89.48,97.4],[119,158],[163,211],
  [237,265],[292,336],[360,409],[419,437],[456,477]]);
 reach(false,-1,[[-405,-353],[-284,-264],[-242,-216],[-208,-189],
- [13,34],[38,62],[94,123],[138,157],[190,211],[258,292],[334,374],[416,439]]);
+ [13,34],[38,62],[65,87.55],[92.9,123],[138,157],[190,211],[258,292],[334,374],[416,439]]);
 reach(true,-1,[[-101,-74],[-70,-48],[-44,-23]]);
 reach(true,1,[[-90,-64],[-59,-34],[-31,-18]]);
 export function drainXZ(r:Run,t:number,q=0):[number,number] {
@@ -77,9 +105,11 @@ function roadsides(x:number,z:number,m:number,l:number) {
     if(t<r.start || t>r.end)continue;
     const d=-(r.lane?l:m)*r.side-r.offset;
     if(d<-.48||d>4.75)continue;
-    const wet=notch(d,0,r.lane?.45:.47)*r.depth;
+    const wet=notch(d,0,r.lane?.45:.425)*r.depth;
     const shoulder=(.37+.18*Math.sin(t*.29)+.11*Math.cos(t*.55+r.side))*
       ramp(d,.46,1.65)*ramp(d,4.75,2.48)*ramp(Math.min(t-r.start,r.end-t),0,3);
+    // Smooth the bank into the garden, retain a wider, grassy top on the
+    // right of the shop and fence. Leave headroom for the pedestrian edge.
     bank+=shoulder-drainScale(r,t)*wet;
   }
   return bank;

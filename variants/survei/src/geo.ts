@@ -3,7 +3,7 @@ import area from './area.json';
 import outer from './outer.json';
 import { height, localOffset } from './surface';
 export { height } from './surface';
-import { mainX, westZ, roadHalf, roadDrop, crossingHeight, entranceY } from './section';
+import { mainX, westZ, roadHalf, mainEdge, surfaceY, crossingHeight, entranceY, courtyard } from './section';
 export { mainX, westZ } from './section';
 import { settings } from './config';
 
@@ -53,8 +53,11 @@ export function nearestRoad(x: number, z: number) {
     const X = s.x + s.dx * t,
       Z = s.z + s.dz * t;
     const d = (X - x) ** 2 + (Z - z) ** 2;
-    const cutoff=gap+s.half+.25;
+    const cutoff=gap+s.half+(s.idx===1?.58:0);
     if (d >= cutoff**2 && cutoff >= 0) continue;
+    // Clip the branch where it meets the main pavement. Sample the same
+    // tapered cross-section here as in the visual mesh.
+    if (s.idx===1 && x>5.6 && x>mainEdge(z,-1))continue;
     const test = Math.sqrt(d) - roadHalf(s.idx,s.half,X,Z);
     if (test < gap) {
       gap = test;
@@ -87,8 +90,7 @@ export function groundY(x: number, z: number) {
   const { gap, idx,u,v } = nearestRoad(x, z);
   if(gap>.19 && gap<1.43 && crossingHeight(x,z))return height(x,z)-localOffset(x,z)+.072;
   const half=roadHalf(idx,roads[idx].width/2,u,v);
-  const y=(idx===0?.042:idx===1?.039:.034-idx*.00034)-roadDrop(idx,half+gap,half);
-  return height(x,z)+(gap<.06?y:gap<(idx===0?.39:.55)?.016:0);
+  return height(x,z)+Math.max(courtyard(x,z),surfaceY(idx,gap,half));
 }
 export function currentRoad(x: number, z: number) {
   const { gap, idx } = nearestRoad(x, z);

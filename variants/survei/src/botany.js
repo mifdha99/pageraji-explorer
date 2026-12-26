@@ -2,7 +2,7 @@ import * as T from 'three';
 import {canvasMap} from './kit.js';
 import {height,groundY,obstacle,roadDistance,clamp,mainX} from './geo';
 import {localOffset} from './surface';
-import {crossingHeight,entranceY} from './section';
+import {crossingHeight,entranceY,keepClear} from './section';
 const {sin,cos,PI,hypot}=Math;
 const grove=new Map(), high=[];
 const cell=4;
@@ -141,9 +141,9 @@ function groundPatch(i,j,rich){
   for(let k=0;k<109;k++){
     const fixed=Math.abs(z)<104&&Math.abs(x-mainX(z))<12;
     const u=fixed?(k%11+.5)*4/11:r()*4,v=fixed?(Math.floor(k/11)+.5)*.4:r()*4,X=x+u,Z=z+v;
-    if(fixed&&((Z<0&&Z>-22&&X<mainX(Z)&&X>0)||(Z>86.5&&Z<90&&X>mainX(Z))))continue;
+    if(keepClear(X,Z))continue;
     const gap=roadDistance(X,Z);
-    if(gap<.12 ||gap>3.4 ||localOffset(X,Z)<-.026||obstacle(X,Z,.08)||
+    if(gap<.335 ||gap>3.4 ||localOffset(X,Z)<-.026||obstacle(X,Z,.08)||
        (gap<1.5&&crossingHeight(X,Z))||Number.isFinite(entranceY(X,Z)))continue;
     const cluster=.52+.21*sin(2.75*X+1.2*Z)+.18*cos(Z*4.3-X)+.19*sin(Z*7-X*3);
     if(cluster<.23||gap>1.8&&r()>.33)continue;

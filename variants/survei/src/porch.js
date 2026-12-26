@@ -66,19 +66,24 @@ function bottle(p,x,y,z,r,h,tone,cap){
 export function shopfront(p){
   wrap();
   // Colour blocks from the survey, no commercial artwork.
-  label('tokoBanner',[['TOKO GP',.55,.37,'#fff3de']],'#962934','#fff0d9',4.9,(c,w,h)=>{
-    c.fillStyle='#73252e'; c.fillRect(0,.78*h,w,.22*h);
-    c.fillStyle='#c14642';c.beginPath();c.moveTo(0,0);c.lineTo(.26*w,0);c.lineTo(.14*w,.78*h);c.lineTo(0,.78*h);c.fill();
-    c.fillStyle='#eed7b1';c.fillRect(0,.014*h,w,.035*h);
+  label('tokoBanner',[],'#952738','#c05e62',4.7,(c,w,h)=>{
+    c.fillStyle='#b64e55';c.fillRect(0,0,w,.095*h);
+    c.fillStyle='#82253a';c.fillRect(0,.79*h,w,.21*h);
+    c.fillStyle='#e3c5a2';c.fillRect(.09*w,.165*h,.214*w,.547*h);
+    c.fillStyle='#f7e8d2';c.beginPath();c.moveTo(.56*w,.16*h);c.lineTo(.985*w,.16*h);
+    c.lineTo(.985*w,.746*h);c.lineTo(.603*w,.746*h);c.fill();
+    c.font='bold '+Math.round(h*.32)+'px sans-serif';c.fillStyle='#382938';c.fillText('TOKO GP',w*.786,h*.437,w*.34);
+    c.fillStyle='#fff1c4';c.fillRect(0,.03*h,w,.026*h);
   });
   // A slightly slack printed vinyl sign and a simple shade.
   for(let j=0;j<32;j++){
-    const pt=u=>[-2.58+5.16*u,3.26-.055*sin(u*PI),5.185+.024*sin(u*24)];
+    const pt=u=>[-2.02+4.04*u,3.16-.045*sin(u*PI),5.185+.024*sin(u*24)];
     const a=j/32,b=(j+1)/32,L=pt(a),R=pt(b);
-    const low=v=>[v[0],v[1]-.923,v[2]+.078];
+    const low=v=>[v[0],v[1]-.86,v[2]+.078];
     p.face(low(L),low(R),R,L,'#ffffff','tokoBanner',null,[[a,0],[b,0],[b,1],[a,1]]);
   }
   for(const s of [-1,1]){
+    p.rod([2.02*s,3.16,5.185],[2.12*s,3.35,5.12],.011,.011,'#574e40',4);
     p.rod([2.58*s,.23,4.74],[2.58*s,3.31,4.74],.045,.048,'#473f36',12);
     p.rod([2.58*s,2.01,4.74],[2.58*s,3.22,5.12],.019,.022,'#3d3631');
     pot(p,s*2.21,.232,3.77,.395,s+1);

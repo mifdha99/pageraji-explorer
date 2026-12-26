@@ -22,8 +22,8 @@ scene.render.fps=24;scene.render.image_settings.file_format='PNG'
 scene.render.filepath='//render/Pageraji_'
 scene.frame_start=1;scene.frame_end=289
 scene.view_settings.view_transform='Filmic'
-scene.view_settings.look='Medium High Contrast'
-scene.view_settings.exposure=.02
+scene.view_settings.look='None'
+scene.view_settings.exposure=.58
 data=json.load(open(geo/'data.json'))
 scene['Pusat WGS84']='-7.4009092, 109.1586991'
 scene['Koordinat']='X timur | Y utara | Z tinggi relatif | meter'
@@ -63,6 +63,11 @@ for k,d in data['textures'].items():
    bump=n.new('ShaderNodeBump');bump.location=(-40,-260)
    bump.inputs['Strength'].default_value=.23;bump.inputs['Distance'].default_value=.023 if k=='roof' else .009
    link(tex.outputs[0],bump.inputs['Height']);link(bump.outputs[0],bs.inputs['Normal'])
+ if k=='asphalt':
+  # Dry weathered binder in the 2025 survey. Preserve the fine relief.
+  warm=n.new('ShaderNodeMixRGB');warm.location=(145,-180)
+  warm.inputs[0].default_value= .375;warm.inputs[2].default_value=(.181,.143,.095,1)
+  link(color,warm.inputs[1]);color=warm.outputs[0]
  link(color,bs.inputs['Base Color'])
  if k=='bulbs':bs.inputs['Emission'].default_value=(1,.83,.57,1)
 plots={str(b['osm']):b for b in data['plots']}
@@ -127,14 +132,21 @@ col(guides).hide_render=True;col(guides).hide_viewport=True
 def pose(cam,p):
  cam.location=(p['x'],-p['z'],p['y'])
  cam.rotation_euler=(math.pi/2+math.radians(p['tilt']),0,-math.radians(p['heading']))
-def camera(name,p):
+def camera(name,p,group=camGroup):
  d=D.cameras.new(name);d.sensor_fit='VERTICAL';d.sensor_height=24;d.clip_start=.045;d.clip_end=980;d.display_size=.75
  d.lens=12/math.tan(math.radians(p['fov'])/2)
- cam=obj(name,camGroup,d);pose(cam,p);return cam
+ cam=obj(name,group,d);pose(cam,p);return cam
+# Keep the first release's study positions for a repeatable comparison.
+original={'1100':(-4.897,97.2,-1.74905,4.2,-.9,65),'1200':(7.93911,5.25,1.54689,9.4,-1.65,62),
+          '1300':(12.8871,-36.3,2.70274,7,-.3,62)}
 for s in data['markers']:
- cam=camera('STA '+s['id']+' • '+s['title'],s['camera'])
+ x,z,y,hd,tilt,fov=original[s['id']]
+ base=camera('STA '+s['id']+' • '+s['title'],dict(x=x,z=z,y=y,heading=hd,tilt=tilt,fov=fov))
+ base['Selisih GPS m']=round(math.hypot(x-s['rawX'],z-s['rawZ']),2)
+ cam=camera('Foto '+s['id']+' • '+s['title'],s['camera'],'17 • Pembandingan DPU 4×3')
  cam['Acuan']=s['note'];cam['Selisih GPS m']=round(s['delta'],2)
  if s['id']=='1200':scene.camera=cam
+for name,pts in data.get('guides',{}).items():line(name,pts)
 for path in data['paths']:
  cam=camera('Film • '+path['label'],path['keys'][0])
  cam['Durasi detik']=path['duration']
@@ -156,7 +168,11 @@ sun=obj('Matahari • cahaya lembut',camGroup,light);sun.location=(-15,-10,26);s
 note=D.texts.new('BACA DULU • Pageraji')
 note.write("""PAGERAJI | GEDONG PAPAK • Rekonstruksi visual, bukan survei kadaster
 1 m per unit. X timur, Y utara, Z tinggi relatif dari pin -7.4009092, 109.1586991.
-Kamera STA mengacu pada foto DPU 19 September 2025. Posisi, arah dan lensa ditaksir.
+Kamera Foto di koleksi 17 mengikuti awal lintasan 4:3 web. STA adalah kamera awal untuk perbandingan.
+Posisi dan arah ditaksir dari foto DPU 19 September 2025. Geser GPS tercatat pada setiap kamera.
+Koleksi 18 memuat tepi jalan dan akses. Lebar perkerasan Gedong Papak 4,50 m dari stripmap ruas 85.
+Perkiraan lebar bahu 0,34 m per sisi, gang 2,48 m dan pelebaran gang hingga 3,64 m di mulutnya.
+Lihat koleksi 14 untuk garis tepi dan tiga penampang tegak lurus jalan. Unit meter.
 Pilih kamera Film lalu Ctrl+Numpad 0. Rentang 1–289 untuk tiga STA, 1–385 untuk gang, 1–529 untuk utara.
 Koleksi 14 memuat titik asli, tapak, garis dan lintasan, tersembunyi dari render.
 Tajuk jauh ditampilkan sebagai kotak di viewport solid untuk menghemat memori. Gunakan F12 untuk render.

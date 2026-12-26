@@ -1,4 +1,5 @@
-import { roadHalf, roadDrop } from './section';
+import { paving } from './corridor';
+import { roadTop, roadDrop, shoulderWidth as verge } from './section';
 import * as T from 'three';
 import { mats, meshes } from './kit.js';
 import { extent, pitchM, slopeAt, cuts, subdivided, localOffset } from './surface';
@@ -59,7 +60,7 @@ function strip({ path, width }, id) {
       len = dist(u - x, v - z);
     return { x: (z - v) / len, z: (u - x) / len, len };
   });
-  const shoulderWidth = id === 0 ? .34 : .52;
+  const shoulderWidth = verge(id);
   const crown = [
     -half - shoulderWidth,
     -half,
@@ -76,13 +77,13 @@ function strip({ path, width }, id) {
     half + shoulderWidth,
   ];
   const tint = [0.45, 0.79, 1.02, 0.91, 0.79, 0.94, 0.99, 0.9, 0.79, 0.92, 0.99, 0.74, 0.46];
-  const y = id === 0 ? 0.042 : id === 1 ? 0.039 : 0.034 - id * 0.00034;
-  const base = id === 1 ? [1.85, 1.623, 1.392] : [1.57, 1.34, 1.08];
+  const y = roadTop(id);
+  const base = [1.57, 1.34, 1.08];
   let lamp = 19;
   for (let i = 0; i < normals.length; i++) {
     const [x, z] = path[i],
       n = normals[i];
-    const count = Math.ceil(n.len / (id===1?.38:id===0?.89:1.89));
+    const count = Math.ceil(n.len / 1.89);
     for (let j = i ? 1 : 0; j <= count; j++) {
       const t = j / count,
         l = total + n.len * t;
@@ -96,29 +97,29 @@ function strip({ path, width }, id) {
       }
       const X = x + n.z * n.len * t,
         Z = z - n.x * n.len * t;
-      const edgeWidth=roadHalf(id,half,X,Z);
-      const pt = (u, v = 0, h = y) => [X + a * u + n.z * v, h-roadDrop(id,u,edgeWidth), Z + b * u - n.x * v];
+      const edgeWidth=half;
+      const pt = (u, v = 0, h = y) => [X + a * u + n.z * v, (h-roadDrop(id,u,edgeWidth)) * Math.min(1, Math.max(0, (half+shoulderWidth-Math.abs(u))/shoulderWidth)), Z + b * u - n.x * v];
       const row = crown.map((u, k) => {
         const shoulder = k <= 2 || k >= 10;
         const edge = k===0 || k===12;
-        const p = id===0 && Math.abs(Z)<190 && (k===1 || k===11) ? Math.sign(u)*edgeWidth : u+(edgeWidth-half)*Math.max(-1,Math.min(1,u/half))+
+        const variation =
           rnd(-1,1)*(edge?.064:shoulder?.024:.031)+.023*sin(l*.91+k*.065)+
           (edge?Math.sign(u)*.056*cos(l*.57+k):0);
         const tone =
           (0.98 + 0.055 * sin(0.86 * l + u) + 0.041 * cos(l * 0.36 - u * 3.9) + rnd(-0.034, 0.034)) * tint[k];
+        const p=k===1||k===11||edge?u:u+variation;
         return { u: p, l, point: pt(p), color: shade(base, tone) };
       });
       if (prev)
         for (let k = 0; k < row.length - 1; k++) {
           const gravel = k === 0 || k === row.length - 2;
-          const concrete=gravel && id===0;
           const verts = [prev[k], prev[k + 1], row[k + 1], row[k]];
-          const data = verts.map(({ point: [x, h, z] }) => [x, gravel ? 0.016 : h, z]);
+          const data = verts.map(v=>v.point);
           const tex = gravel ? 2.2 : 5.6;
           root.face(
             ...data,
-            verts.map((p) => (concrete ? shade([1.36,1.27,1.16],.96+.08*sin(l*.68)) : gravel ? shade([1.32, 1.13, 0.97], rnd(0.94, 1.05)) : p.color)),
-            concrete ? 'cement' : gravel ? 'gravel' : 'asphalt',
+            verts.map((p) => (gravel ? shade([1.32, 1.13, 0.97], rnd(0.94, 1.05)) : p.color)),
+            gravel ? 'gravel' : 'asphalt',
             null,
             verts.map((p) => [p.u / tex, p.l / tex]),
           );
@@ -145,7 +146,7 @@ function strip({ path, width }, id) {
           }
         }
       // Broken seams, tiny stones and patchy shoulder aggregate at real scale.
-      if (rnd() < (id === 0 ? 0.021 : 0.105) && j > 0) {
+      if (rnd() < 0.105 && j > 0) {
         let u = rnd(-0.72, 0.72) * half,
           v = -0.65;
         const slope = rnd(-0.4, 0.4);
@@ -165,8 +166,8 @@ function strip({ path, width }, id) {
           v = V;
         }
       }
-      if (id < 2 || j % 2 === 0)
-        for (let k = 0; k < (id < 2 ? 5 : 2); k++) {
+      if (j % 2 === 0)
+        for (let k = 0; k < 2; k++) {
           const u = (rnd() > 0.5 ? -1 : 1) * (half + rnd(-0.22, 0.58));
           const [sx, h, sz] = pt(u, rnd(-0.54, 0.54), y + 0.008),
             w = rnd(0.008, 0.046);
@@ -291,7 +292,8 @@ export function ground(scene) {
     scene.add(tile);
     meshes.push([tile, 'grass']);
   }
-  roads.forEach(strip);
+  paving(roads);
+  roads.forEach((r,i)=>{if(i>1)strip(r,i)});
   const ticks = Math.ceil((radius * tau) / 2.32);
   for (let i = 0; i < ticks; i++) {
     const a = (i * tau) / ticks;

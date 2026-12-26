@@ -1,4 +1,5 @@
 import {shrub,frond} from "./botany.js";
+import { access } from './section';
 import { localOffset } from './surface';
 import { crown } from './daylight.js';
 import { height, mainX, westZ, segments, obstacle, shadeVolume, roadDistance, dist } from './geo';
@@ -213,6 +214,73 @@ function sapling(x, z, h) {
   }
   root.block(x, z, 0.084, 0.094, h * 0.9);
 }
+// Fixed clusters visible on the outside of the two verges. Individual
+// leaf angles and shoot heights are procedural detail, never GPS points.
+function fringe(){
+ const tuft=(side,z,gap,h,span,red=false)=>{
+   const x=mainX(z)+side*gap;
+   const p=new Plot(x,z,0);
+   p.level=height(x,z);
+   for(let i=0;i<17;i++){
+     const a=i*2.4+z*1.65, tall=h*(.69+.27*cos(i*4.177)+.065*sin(i*3+z));
+     const r=span*(.32+.67*i/16);
+     const leaf=t=>{
+       const width=(red?.058:.022)*(.06+.94*sin(pi*t)**.66);
+       const y=.02+tall*(1.3*t-.46*t*t)-t*t*t*.76*r;
+       return [-1,1].map(s=>[r*t*t*cos(a)+s*width*sin(a),y,r*t*t*sin(a)-s*width*cos(a)]);
+     };
+     const base=red?['#913441','#b74949','#9e4056'][i%3]:['#67803b','#638a49','#95a54b','#62753c'][i%4];
+     for(let j=0;j<4;j++){
+       const [L,R]=leaf(j/4),[U,V]=leaf((j+1)/4);
+       const c=shade(base,.34+j*.24);
+       p.face(L,R,V,U,[c,shade(c,.91),shade(c,1.2),shade(c,1.36)],'leaf');
+     }
+   }
+ };
+ // STA 1+100. Clipped hedge on top of the return, coarse leaves in the
+ // opening by the green house, lower vegetation in front of the stone.
+ for(let j=0;j<10;j++)bush(mainX(86.27)+3.98+.49*j,86.27-.071*j,.91+.07*cos(j),false,.59);
+ for(let j=0;j<10;j++)bush(mainX(87.2)-4.3-.43*j,87.2-.061*j,.79+.09*sin(j),false,.06);
+ for(const [s,z,o,h,r,red] of [
+   [-1,91.82,3.11,.38,.28],[-1,92.18,3.68,.56,.36],[-1,92.49,4.07,.61,.3],[-1,83.6,3.9,1.63,.83],[-1,84.3,4.38,1.58,.8],[-1,83.2,4.75,1.53,.74],
+   [1,90.27,4.28,.71,.58],[1,90.78,4.45,.51,.71],[1,91.4,3.89,.55,.45],
+   [-1,-.46,4.73,1.39,.54,true],[-1,-.02,4.6,1.05,.47,true],
+   [1,2.17,3.45,.92,.54],[1,1.8,3.63,1.04,.53],[1,-.1,3.41,.65,.46],
+   [1,-5.68,3.49,.78,.53],[1,-6.21,3.58,.81,.57],[1,-11.27,3.37,1.29,.47],
+   [1,-42.02,4.08,1.35,.54,true],[1,-42.89,4.1,1.11,.54,true],
+   [1,-43.35,3.62,.87,.53],[-1,-45.15,4.23,1.13,.54],[-1,-39.94,3.42,1.18,.53],
+ ])tuft(s,z,o,h,r,red);
+ // Projecting banks, interrupted at the visible concrete return and sign.
+ // Ground-cover grows from the outer lip and never on the carriageway.
+ for(const [s,a,b,h] of [[1,89.6,99,.43],[1,72,85.62,.52],[-1,72.5,87.8,.67],
+   [1, -5.93,4.36,.73],[1,-13.18,-7.58,1.04],[1,-23.7,-15.44,.98],
+   [1,-37.9,-26.3,.56],[1,-63,-42.98,.97],[-1,-43,-37.2,.81],
+   [-1,-61,-45.34,.29],[1,-94,-69,.61],[-1,14,24,.51],[1,44,68,.71],[-1,91.73,96.6,.42]]){
+    for(let z=a;z<b;z+=.51){
+      const x=mainX(z)+s*(3.46+.085*sin(z*4.02));
+      if(obstacle(x,z,.09))continue;
+      const opening=s>0 && z> -15.9 && z< -4.55 ? .48:1;
+      const v=h*opening*(.89+.18*cos(z*1.92)+.19*sin(3.88*z));
+      bush(x,z,v,false,.012);
+      if(v>.48) sprig(x-s*.34,.09,z,1.12,v*.78,.76*sin(z*4),-.14,3,[1.16,1.21,.96],.14);
+    }
+ }
+ // Low ground cover each side of the access at the green gable,
+ // stopping short of both the concrete shoulder and the open entrance.
+ for(const [s,a,b] of [[-1,91.55,97.3],[-1,86.54,88.29],[1,89.87,96.4]]){
+   for(let z=a;z<b;z+=.183)for(let i=0;i<5;i++){
+     const d=(s>0?3.49:2.77)+i*.333+.066*cos(z*15);
+     const x=mainX(z)+s*d;
+     const h=.22+.091*cos(z*4+i*5)+.043*sin(z*17);
+     sprig(x,-.017,z,.65,h,.9*sin(z*8.61+i),.027,1,[.78,.94,.66],.079,'verge');
+   }
+ }
+ // Spaced cover on the bank along the white fence and the entrance.
+ for(let j=0;j<19;j++){
+    const z=-44.64-j*1.015;
+    bush(mainX(z)-5.1,z,2.72+.49*cos(j*2.21),false,.23);
+ }
+}
 export function gardens() {
   const ok = (x, z, r = 1) => !court(x,z) && roadDistance(x, z) > r && !obstacle(x, z, Math.min(0.97, r));
   const plant = (x, z, h, fn) => {
@@ -339,7 +407,7 @@ export function gardens() {
   // Near margins visible at the three reference stations.
  for(const [z,o,h] of [[2,4.5,4.2],[-39.4,5,3.5],[86.5,7,4.4]])banana(mainX(z)+o,z,h);
  for(const [z,o,h] of [[85,-6,2.25],[83.7,-6.3,1.8],[84,-4.8,1.63],[-1.2,-4.3,1.45],[-.5,-4,1.44],[.3,-4.35,1.17],[1,-4,1.05],[-39.5,-4.1,1.81],[-40.2,4,1.84],[-43.8,4.5,1.34]])bush(mainX(z)+o,z,h,z===-.5);
- for(let z=87.8;z<91;z+=.48)bush(mainX(z)-5.9,z,.93,false,.045);
+ for(let z=92.9;z<97.2;z+=.51)bush(mainX(z)-5.65,z,.97,false,.045);
  for(let z=77.4;z<86.4;z+=.56)bush(mainX(z)+4.44,z,1.14,false,.34);
   // Lateral offsets from Gedong Papak. Only side and grouping are observed.
   const put=(fn,z,off,h)=>{const x=mainX(z)+off;if(!obstacle(x,z,.23))fn(x,z,h)};
@@ -349,7 +417,7 @@ export function gardens() {
   for(const [z,o,h] of [[1.1,4.7,4.3],[-48.8,5,4.7],[84,7,4.2],[72,4.9,4],[57,-4,4.5],[-2.8,4.3,4.7],[-11,4.5,4],
      [-23,4.8,4.9],[-28,-4.5,4.1],[-45.2,-5,5.3],[-46.3,6.7,3.6],[-53,-5,4.8],[-59,-6,4.1],[-71,5.6,4.3],[-98,6,4.9]])put(banana,z,o,h);
   for(const [a,b,o,h] of [[84,88,-6.1,.75],[68,80,-4.6,1.12],[51,76,4.2,1.42],[47,61,-4.5,1.3],
-   [-24,3,4.38,2.15],[-42,-24,4.73,1.41],[-90,-42,4.3,1.94],[-97,-68,-4.1,1.6],
+   [-24,3,4.38,2.42],[-42,-24,4.73,1.41],[-90,-53,4.3,1.94],[-53,-42,4.6,1.33],[-97,-68,-4.1,1.6],
    [-43,-36,-4,1.55],[-65,-45,-5.17,2.35],[-35,-25,-5.2,1.42],[2,14,-3.9,1.5],[23,35,-3.9,1.5]]){
     for(let z=a;z<=b;z+=.72){
       const x=mainX(z)+o;
@@ -357,8 +425,8 @@ export function gardens() {
     }
   }
   for(let z=-99;z<=99;z+=.38)for(const side of [-1,1]){
-   if((side<0&&z>-22&&z<1)||(side>0&&z>85&&z<91))continue;
-   const x=mainX(z)+side*2.72;
+   if(access(side,z))continue;
+   const x=mainX(z)+side*(2.76+.067*cos(2*z));
    if(roadDistance(x,z)>.22&&!obstacle(x,z,.12))
     sprig(x,-.021,z,.64,.155+.065*cos(z*3),1.14+1.7*sin(z*6.8),.08,2,[.6,.76,.54],.06,'meadow');
   }
@@ -433,6 +501,7 @@ export function gardens() {
       sprig(x, 0, z, 4.75, 3.81, pi / 2 - 0.27 * side, 0.15, 3, [0.78, 0.8, 0.73], 0);
     }
   }
+  fringe();
 }
 // Crossed, world-space leaf clusters plus solid trunks. Keep roads clear.
 export function outerGardens() {
