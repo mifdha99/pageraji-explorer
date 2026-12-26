@@ -1676,3 +1676,68 @@ body.filming :is(header,footer,main,#hud,.vignette,#performance,#notice,#cleanHi
 }
 #studio aside>label{flex:0 0 auto}
 @media(max-height:530px) and (orientation:landscape){#launch #route85:not([hidden]){width:auto}}
+
+/* Area alam is loaded separately, keeping the village UI and memory budget intact. */
+.expLinks {display:flex;gap:6px;max-width:100%;margin:8px 0 0;align-items:center;pointer-events:auto}
+.expLinks a {flex:1;display:block;text-align:center;background:#10392fef;color:#f3f8ea;border:1px solid #c6dbb955;border-radius:24px;font-size:13px;font-weight:750;padding:11px 13px;white-space:nowrap}
+.expLinks a:hover{background:#346552}
+body[data-screen=alam]>:not(#view,#outing,.expError){display:none!important}
+#outing {position:absolute;inset:0;pointer-events:none;z-index:10;color:#fffdf5;font-size:13px}
+#tripBar,#tripMenu,#tripDock,#tipTrip,#tripLoad,.expError{position:absolute;display:flex;align-items:center;gap:9px}
+#tripBar,#tripMenu{top:max(15px,env(safe-area-inset-top));color:#fffcf2}
+#tripBar{left:3%;border-radius:26px;background:#062422e8;padding:5px}
+#tripBar div{display:grid;gap:2px;padding:0 9px}
+#tripBar strong{font-size:15px}
+#tripBar small{font-size:8px;color:#a9d3b3;letter-spacing:1.45px;font-weight:800}
+#tripMenu{right:3%;gap:6px}
+#outing button,#outing select,#outing a{font-size:12px;font-weight:700;pointer-events:auto;cursor:pointer;border-radius:25px;border:0;min-height:38px;padding:0 15px;background:#102f2bea;color:white;white-space:nowrap}
+#outing a{display:flex;align-items:center;background:#28534a}
+#outing #tripBar a:last-child{background:#f6c275;color:#1d3026}
+#outing select{appearance:auto;font:inherit;padding-left:12px}
+#outing #hideTrip,#outing #prevTrip,#outing #nextTrip,#outing #recenter{padding:0;width:38px;font-size:20px}
+#tripDock{width:min(490px,95%);left:50%;transform:translateX(-50%);bottom:max(13px,env(safe-area-inset-bottom));background:linear-gradient(140deg,#0a2825f2,#0b1f1cd9);border:1px solid #fcfff32b;padding:14px 17px 10px;border-radius:20px;display:block;box-shadow:0 3px 23px #0003;backdrop-filter:blur(9px)}
+.tripLine,.tripButtons,#postList{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.tripLine span{font-size:11px;color:#bee2d0}
+#tripDock small{text-align:center;font-size:10px;color:#cee0d6;display:block;margin-top:8px}
+#outing #meter{width:100%;appearance:none;display:block;cursor:ew-resize;margin:5px 0 0;background:transparent;min-height:18px}
+#meter::-webkit-slider-runnable-track{height:4px;border-radius:7px;background:linear-gradient(to right,#f7c578 var(--fill),#57706a var(--fill))}
+#meter::-webkit-slider-thumb{appearance:none;margin-top:-4px;background:#ffe0a0;border-radius:50%;height:12px;width:12px}
+#outing #postList button{background:none;color:#bed8cb;min-height:26px;padding:0 1px;font-size:11px}
+#outing #postList button[aria-current=step]{color:#ffcd83}
+.tripButtons{margin-top:6px}
+#outing .tripButtons button{background:#2b4a43}
+#outing #goTrip{background:#fac17a;color:#172e26;flex:1}
+#outing #goTrip.walking{background:#d9f6d5}
+#tipTrip,#tripLoad,.expError{left:50%;transform:translate(-50%,-50%);top:65%;padding:9px 16px;background:#0d2621ba;border-radius:28px;white-space:nowrap;font-size:12px}
+#tripLoad,.expError{top:50%;background:#11352c;z-index:5}
+.expError{flex-direction:column;white-space:normal;width:min(320px,92%)}
+.expError a{color:#ffcc90}
+@media(max-width:730px){
+ #tripBar{left:3%;right:3%;justify-content:space-between}
+ #tripMenu{top:calc(max(15px,env(safe-area-inset-top)) + 56px)}
+ #tripBar div{padding:0}#tripBar small{letter-spacing:.78px}
+ #tripDock{padding:11px 12px 9px}
+ #outing #postList button{font-size:10px}
+ #outing button,#outing a{font-size:11px;padding:0 11px}
+ #outing #prevTrip,#outing #nextTrip,#outing #recenter{width:33px}
+ .tripButtons{gap:4px;flex-wrap:wrap}
+ #tipTrip{top:60%}
+ #tripDock small{font-size:9px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #tripDock{bottom:6px;padding:7px 14px}
+ #tripBar,#tripMenu{top:6px}
+ #tripDock small{margin-top:4px}#tripMenu{right:1%;left:auto}
+ #tripBar{right:auto;left:1%}#tipTrip{display:none}
+ #outing #postList button{min-height:17px}
+ .tripButtons{margin-top:0}
+ .expLinks{margin-top:0}.expLinks a{padding:9px 11px}
+}
+#outing #drone[aria-pressed=true]{color:#1d3026;background:#ffcf8b}
+@media(orientation:landscape) and (max-width:740px){
+ #outing #tripBar {gap:4px}
+ #outing #tripBar div {display:none}
+ #tripMenu{gap:4px}
+ #outing #tripMenu button,#outing #tripMenu select{padding:0 9px;font-size:11px}
+ #outing #tripMenu #hideTrip{padding:0}
+}

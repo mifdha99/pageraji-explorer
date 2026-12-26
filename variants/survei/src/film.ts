@@ -2,11 +2,11 @@
 // OSM centre line and the visible landmarks. Do not move the basemap to the GPS.
 import { toMeters, mainX, westZ, groundY, obstacle, roadDistance } from './geo';
 export const stations = [
- {id:'1100',title:'Rumah hijau',raw:[-7.4017076,109.1585063],minute:695,z:97.2,offset:.36,heading:2.15,tilt:3.80,fov:60,eye:1.56,
+ {id:'1100',title:'Rumah hijau',raw:[-7.4017076,109.1585063],minute:695,z:98.3,offset:.47,heading:2.95,tilt:3.40,fov:61,eye:1.56,
   note:'Atap pelana di kiri, talud dan pagar tanaman di kanan. Tapak rumah masih dugaan.'},
- {id:'1200',title:'Toko GP',raw:[-7.4008282,109.1586699],minute:696,z:5.25,offset:.42,heading:9.28,tilt:3.30,fov:62,eye:1.58,
+ {id:'1200',title:'Toko GP',raw:[-7.4008282,109.1586699],minute:696,z:1.65,offset:.21,heading:8.1,tilt:4.10,fov:59,eye:1.58,
   note:'Toko di mulut gang, papan merah dan dinding berventilasi. Denah toko ditaksir terpisah dari rumah lama.'},
- {id:'1300',title:'Pagar putih',raw:[-7.4005421,109.1587141],minute:697,z:-36.3,offset:.46,heading:6.90,tilt:5.32,fov:62,eye:1.42,
+ {id:'1300',title:'Pagar putih',raw:[-7.4005421,109.1587141],minute:697,z:-38.45,offset:.48,heading:7.15,tilt:5.32,fov:62,eye:1.42,
   note:'Pagar bersegmen di kiri dan tajuk rapat di kanan. Panjang, tinggi dan posisi ujung pagar diperkirakan.'}
 ].map(s=>{
  const [x,z]=toMeters(s.raw[0],s.raw[1]);

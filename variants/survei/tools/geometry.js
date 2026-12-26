@@ -1,3 +1,4 @@
+import {landscape} from '../src/landscape';
 // Use the same meshes as the explorer, but split houses at OSM boundaries
 // before GPU batching. No avatar photos, music, Google layers or survey images.
 import {Scene} from 'three';
@@ -78,6 +79,20 @@ window.extract=async()=>{
   }
   if(plant.ix.length)items.push({group:'16 • Rumput 3D',key:String(block),name:'leaf',g:plant.geometry()});
  }
+ // Separate coordinates and collections. Never add scenery to village collision tests.
+ const trips=[];
+ for(const river of [true,false]){
+  const {out,trail}=landscape(river);
+  const group=river?'20 • Kali Logawa':'21 • Gunung Slamet';
+  for(const {g,name,part} of out)items.push({group,key:part,name,g});
+  const keys=Array.from({length:161},(_,i)=>{
+    const m=i/160*trail.len,p=trail.pose(m),k=Math.max(0,(m-trail.len+12)/12);
+    const heading=river?(m<19?.075:p.yaw+.51):p.yaw*(1-k)+3.31*k;
+    const tilt=river?-.107:(p.tilt*.68+.064)*(1-k)-k*.124;
+    return {x:p.x,y:p.y+1.74,z:p.z,heading:heading*180/Math.PI,tilt:tilt*180/Math.PI,fov:57};
+  });
+  trips.push({group,keys,points:trail.pts.map(p=>[p.x,-p.z,p.y+.14])});
+ }
  await Promise.all(textureLoads);
  if(textureErrors.length)throw Error(textureErrors.join(','));
  for(const {name} of items){
@@ -87,6 +102,7 @@ window.extract=async()=>{
   if(im?.src)textures[name].file=im.src.split('/').pop();
   else if(im?.toDataURL)textures[name].png=im.toDataURL('image/png').split(',')[1];
  }
+ Object.assign(textures,{upland:{file:'grass_ground.webp',alpha:0},earth:{file:'brown_mud_dry.webp',alpha:0}});
  const coords=p=>[p[0],-p[1],regionalHeight(...p)+.09];
  const markers=stations.map(s=>({...s,camera:filmPose(s.id,0),gps:coords([s.rawX,s.rawZ])}));
  const paths=shots.map(s=>({...s,keys:Array.from({length:49},(_,i)=>filmPose(s.id,i/48))}));
@@ -107,7 +123,7 @@ window.extract=async()=>{
  const conflict=turns.filter(p=>obstacle(p.x,p.z,.3));
  const walk=Array.from({length:41},(_,i)=>({x:3.87-2.07*i/40,z:-6.48-1.594*i/40}));
  const visitors=walk.filter(p=>obstacle(p.x,p.z,.236));
- const meta={simulation:{conflict,visitors},guides,textures,plots,markers,paths,boundary:boundary.map(coords),axes:roads.map(r=>r.path.map(coords)),test:testPaths(),roadTest:blockedSamples(),entries:[]};
+ const meta={trips,simulation:{conflict,visitors},guides,textures,plots,markers,paths,boundary:boundary.map(coords),axes:roads.map(r=>r.path.map(coords)),test:testPaths(),roadTest:blockedSamples(),entries:[]};
  let chunk=new Uint8Array(1500000),offset=0;
  async function send(){
   let s='';for(let i=0;i<offset;i+=32768)s+=String.fromCharCode(...chunk.subarray(i,Math.min(i+32768,offset)));

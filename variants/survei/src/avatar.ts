@@ -8,7 +8,7 @@ import { clamp,groundY } from './geo';
 import { canvasMap, imageMap } from './kit.js';
 import type { Explorer } from './controller';
 import { slopeAt } from './surface';
-export async function avatar() {
+export async function avatar(terrainSlope=slopeAt) {
   const ctrl = new AbortController(),
     timer = setTimeout(() => ctrl.abort(), 18000);
   try {
@@ -48,7 +48,7 @@ export async function avatar() {
         const bone=model.getObjectByName(n)!;
         return {bone,q:bone.quaternion.clone(),pos:bone.position.clone()};
       });
-    let slope = slopeAt(0, 0);
+    let slope = terrainSlope(0, 0);
     const [idle, walk, run] = ['Idle', 'Walk', 'Run'].map((name) =>
       mixer.clipAction(T.AnimationClip.findByName(file.animations, name)!).play(),
     );
@@ -163,7 +163,7 @@ export async function avatar() {
     let current = 0, stride=0, turn=0, daylight=1;
     function update(p: Explorer, dt: number, hide: boolean) {
       if (root.position.x !== p.x || root.position.z !== p.z) {
-        slope = slopeAt(p.x, p.z);
+        slope = terrainSlope(p.x, p.z);
         // Limit cross-slope roll at the lip of a channel.
         slope.x=clamp(slope.x,-.18,.18);
         slope.z=clamp(slope.z,-.18,.18);

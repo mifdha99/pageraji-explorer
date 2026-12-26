@@ -1,3 +1,4 @@
+import { skyline as volcano } from "./ridge.js";
 import {lensOf} from './viewpoint';
 import type {FilmPose} from './film';
 import {botany} from "./botany.js";
@@ -92,6 +93,7 @@ export async function createWorld(
   const leaves=botany(scene,gpu);
   const optics=lens(gpu);
   const mirror = roadMirror(gpu, scene, clouds);
+  const slamet = gpu ? volcano() : undefined; if(slamet)scene.add(slamet);
   const skyline = meshes.filter(([, name]) => name === 'far').map(([mesh]) => mesh as T.Mesh);
   await next('Memuat karakter dan animasi…');
   const actor = await avatar();
@@ -320,6 +322,11 @@ export async function createWorld(
     }
     camera.updateMatrixWorld();
     const conditions = weather(focus, camera, t, quality, study);
+    if(slamet){
+      slamet.position.copy(camera.position);
+      slamet.visible=!study&&conditions.fog<.54&&conditions.cloud<.74;
+      slamet.material.color.setScalar(.12+.88*conditions.day).lerp(conditions.mist,Math.min(1,.08+.68*conditions.cloud+conditions.fog));
+    }
     leaves(focus,t,conditions,quality);
     life(film?{x:film.x,z:film.z,cinema:false}:player,camera,dt,conditions,study||!!film&&!simulation,!!film&&simulation);
     neighbourhood(focus,camera,conditions,!study&&(film?simulation:effects.life));

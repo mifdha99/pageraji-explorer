@@ -237,7 +237,11 @@ export function foundations() {
   colliders.length = 0;
   for (const b of homes) {
     // Keep the north recess of the red house usable on foot.
-    if (b.id === 14) {
+    if(b.id===4){
+      const c=Math.cos(b.yaw),s=Math.sin(b.yaw);
+      solid(b.x,b.z,b.w+.04,b.d+.04,b.yaw,.32);
+      solid(b.x-.86*c-.18*s,b.z+.86*s-.18*c,b.w-2.74+.38,b.d+.46,b.yaw,6.1);
+    } else if (b.id === 14) {
       const zz = -0.89,
         depth = b.d / 2 - zz,
         v = (b.d / 2 + zz) / 2;

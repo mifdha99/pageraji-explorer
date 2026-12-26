@@ -130,7 +130,7 @@ export function crossingHeight(x:number,z:number) {
 
 // Entrance coordinates and step tops in the local reconstruction. The base
 // of the shop is tied to the highest front corner above the original DSM.
-export const shopPlan={x:3.94,z:-15.86,yaw:-.13,floor:1.139,steps:4,tread:.292,rise:.143};
+export const shopPlan={x:3.83,z:-15.08,yaw:-.13,floor:1.139,steps:4,tread:.292,rise:.143};
 export function entranceY(x:number,z:number){
   const p=shopPlan,dx=x-p.x,dz=z-p.z;
   if(Math.abs(dx)>4||dz<1||dz>6)return -Infinity;

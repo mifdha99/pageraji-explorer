@@ -44,6 +44,7 @@ def image(file):
  return im
 materials={}
 names={'foliage':'Daun dan semak','grass':'Tanah berumput','solid':'Warna bangunan','leaf':'Detail kebun','windows':'Jendela','cement':'Beton','asphalt':'Aspal','palm':'Batang kelapa','fronds':'Tajuk','meadow':'Rumpun','verge':'Rumput','wrap':'Barang warung','gravel':'Tanah kering','tokoBanner':'Spanduk GP','stream':'Drainase','roof':'Genteng','vehicle':'Kendaraan','teras':'Bidang fasad','bulbs':'Lampu'}
+names.update(current='Logawa • permukaan air',froth='Logawa • riak',lava='Andesit',upland='Lereng',earth='Tanah jalan',flag='Merah Putih',hills='Lembah',skyline='Slamet • horizon')
 for k,d in data['textures'].items():
  m=D.materials.new(names.get(k,k));materials[k]=m;m.use_nodes=True
  nt=m.node_tree;n=nt.nodes;link=nt.links.new
@@ -69,6 +70,12 @@ for k,d in data['textures'].items():
   warm.inputs[0].default_value= .375;warm.inputs[2].default_value=(.181,.143,.095,1)
   link(color,warm.inputs[1]);color=warm.outputs[0]
  link(color,bs.inputs['Base Color'])
+ if k=='current':
+  bs.inputs['Roughness'].default_value=.14
+  bs.inputs['Specular'].default_value=.51
+  tex=n.new('ShaderNodeTexNoise');tex.inputs['Scale'].default_value=360.;tex.inputs['Detail'].default_value=3.
+  bump=n.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.33;bump.inputs['Distance'].default_value=.12
+  link(tex.outputs['Fac'],bump.inputs['Height']);link(bump.outputs['Normal'],bs.inputs['Normal'])
  if k=='bulbs':bs.inputs['Emission'].default_value=(1,.83,.57,1)
 plots={str(b['osm']):b for b in data['plots']}
 groups=defaultdict(list)
@@ -77,6 +84,8 @@ with open(geo/'model.bin','rb') as f:
   if not i: continue
   xyz=np.fromfile(f,dtype='<f4',count=v*3).reshape((-1,3))
   rgb=np.fromfile(f,dtype='<f4',count=v*3).reshape((-1,3))
+  if mat=='upland':rgb*=2.68
+  if mat=='earth':rgb*=3.6
   uv=np.fromfile(f,dtype='<f4',count=v*2).reshape((-1,2))
   idx=np.fromfile(f,dtype='<i4',count=i)
   groups[group,key].append((mat,xyz,rgb,uv,idx))
@@ -165,9 +174,38 @@ mix=nt.nodes.new('ShaderNodeMixRGB');mix.location=(-255,0);mix.inputs[0].default
 nt.links.new(sky.outputs[0],mix.inputs[1]);nt.links.new(mix.outputs[0],bg.inputs[0])
 light=D.lights.new('Matahari sore','SUN');light.energy=1.85;light.angle=math.radians(10);light.color=(1,.91,.80)
 sun=obj('Matahari • cahaya lembut',camGroup,light);sun.location=(-15,-10,26);sun.rotation_euler=(math.radians(30),math.radians(-27),math.radians(-17))
+# The village and the scaled excursions have independent scenes and units.
+for trip in data['trips']:
+ group=trip['group'];river=group.startswith('20')
+ sub=scene.copy();sub.name=group;sub.use_fake_user=True
+ for child in list(sub.collection.children):
+  if child.name!=group:sub.collection.children.unlink(child)
+ sub.collection.objects.link(sun)
+ sub['Interpretasi']='Jalur ilustrasi, satuan lokal permainan. Jangan gunakan untuk navigasi.'
+ sub['Pusat WGS84']='-7.4057948,109.1921654' if river else '-7.2386111,109.2200000'
+ sub.render.resolution_x=1280;sub.render.resolution_y=720;sub.render.resolution_percentage=75
+ sub.frame_end=1921
+ scene.collection.children.unlink(col(group))
+ path=D.curves.new('Lintasan '+group,'CURVE');path.dimensions='3D'
+ spl=path.splines.new('POLY');spl.points.add(len(trip['points'])-1)
+ for pt,v in zip(spl.points,trip['points']):pt.co=(*v,1)
+ guide=obj('Jalur • '+group,group,path);guide.hide_render=True;guide.show_in_front=True
+ main=camera('Film • '+group,trip['keys'][0],group)
+ main.data.clip_end=2250;sub.camera=main
+ if river:camera('Panorama • Kali Logawa',dict(x=0,y=20,z=-6,heading=9,tilt=-25,fov=57),group).data.clip_end=2250
+ else:camera('Panorama • Slamet',dict(x=-164,y=203,z=348,heading=25.3,tilt=-16.6,fov=57),group).data.clip_end=2250
+ if not river:camera('Puncak • panorama',trip['keys'][-1],group).data.clip_end=2250
+ for i,point in enumerate(trip['keys']):
+  pose(main,point)
+  main.keyframe_insert(data_path='location',frame=1+i*12)
+  main.keyframe_insert(data_path='rotation_euler',frame=1+i*12)
+ sub.frame_set(1)
 note=D.texts.new('BACA DULU • Pageraji')
 note.write("""PAGERAJI | GEDONG PAPAK • Rekonstruksi visual, bukan survei kadaster
-1 m per unit. X timur, Y utara, Z tinggi relatif dari pin -7.4009092, 109.1586991.
+Pilih scene 20 • Kali Logawa atau 21 • Gunung Slamet di kanan atas untuk melihat dua jalur permainan.
+Kedua scene memakai koordinat lokal terpisah. Jalur, jembatan dan batu adalah ilustrasi. Gunung dipadatkan.
+Data topografi GLO-30. Sungai mengikuti OSM 190012422 dan 190012957. Animasi kamera pada frame 1–1921.
+Khusus scene desa, 1 m per unit. X timur, Y utara, Z tinggi relatif dari pin -7.4009092, 109.1586991.
 Kamera Foto di koleksi 17 mengikuti awal lintasan 4:3 web. STA adalah kamera awal untuk perbandingan.
 Posisi dan arah ditaksir dari foto DPU 19 September 2025. Geser GPS tercatat pada setiap kamera.
 Koleksi 19 memuat detail tepi jalan, sambungan kabel dan penutup berwarna di STA 1+300.
