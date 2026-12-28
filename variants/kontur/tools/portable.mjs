@@ -9,6 +9,9 @@ const asset=data(dir+'penjelajah.glb','model/gltf-binary');
 const result=await build({entryPoints:['src/main.ts'],bundle:true,minify:true,write:false,
   target:'es2022',format:'iife',define:{'import.meta.env':'{}'},
   plugins:[{name:'portable',setup(plugin){
+    plugin.onLoad({filter:/asia\.js$/},args=>({contents:load(args.path)
+      .replace("new URL('./asia.bin',import.meta.url)",JSON.stringify(data('src/asia.bin','application/octet-stream')))
+      .replace("new URL('./asia.webp',import.meta.url)",JSON.stringify(data('src/asia.webp','image/webp')))}));
     plugin.onLoad({filter:/audio\.js$/},args=>({contents:load(args.path).replace("assets('pagi.mp3')",'localMorning').replace("assets('senja.mp3')",'localEvening').replace("assets('radio.mp3')",'localRadio').replace("assets('warung.mp3')",'localMarket')}));
     plugin.onLoad({filter:/kit\.js$/},args=>({contents:load(args.path).replace("import.meta.env.BASE_URL + '../assets/' + name + '.webp'",'localImages[name]')}));
     plugin.onLoad({filter:/avatar\.ts$/},args=>({loader:'ts',contents:load(args.path).replace("assets('penjelajah.glb')",'localAvatar')}));

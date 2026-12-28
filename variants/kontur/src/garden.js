@@ -1,3 +1,4 @@
+import {place,readyAsia} from './asia.js';
 import {pseudostem} from './roadside.js';
 import {shrub,frond} from "./botany.js";
 import { access } from './section';
@@ -59,7 +60,13 @@ function bush(x, z, h, red = false, base = 0) {
   }
 }
 function banana(x, z, h) {
-  frond(x,z,h,"banana",0);
+  // Explicit photographed clusters only. Preserve all obstacle and random-stream calls.
+  const detailed=readyAsia()&&[-1.33,-43.66,86.5,84,-45.2,-47.2,-53,-5.87,-11,-28,-49.1,1.045,-4.42,72].includes(z);
+  if(detailed){
+    const yaw=z===-1.33?-1.12:z*.78;
+    const plant=place('banana_plant',x,height(x,z)-.024,z,yaw,h/4.85,79);
+    if(z===-1.33)plant.scale.multiplyScalar(1.12);
+  }else frond(x,z,h,"banana",0);
   if(dist(x,z)<103&&Math.abs(x-mainX(z))<9)pseudostem(x,z,h);
   crown(x, z, h * 0.85, 0.75);
   shadeVolume(x, z, h * 0.524, h);
@@ -68,9 +75,9 @@ function banana(x, z, h) {
     const yaw = a + (k * pi) / 2;
     const w = h * rnd(0.81, 1.13);
     const H=h*rnd(.91,1.06),sway=rnd(-.094,.094)*h;
-    if(dist(x,z)>18)sprig(x,0,z,w*.67,H*.8,yaw,sway,1,[.87,.85,.78],.05*h);
+    if(!detailed&&dist(x,z)>18)sprig(x,0,z,w*.67,H*.8,yaw,sway,1,[.87,.85,.78],.05*h);
   }
-  root.rod([x, 0, z], [x + 0.07, 1.19, z], 0.125, 0.076, '#a59856', 6, 'palm');
+  if(!detailed)root.rod([x, 0, z], [x + 0.07, 1.19, z], 0.125, 0.076, '#a59856', 6, 'palm');
   root.ao(x, z, h * 0.77, h * 0.82);
   root.block(x, z, 0.21, 0.21, 1.6);
 }
@@ -181,6 +188,11 @@ function palm(x, z, h) {
     X = x + dx,
     Z = z + dz;
   root.block(x, z, 0.33, 0.33, h);
+  if(readyAsia()&&[79.2,69,54,-51.3,-69,-78,-97,-22.15,-9.13,6.9,-33.2].includes(z)){
+    const palmNew=place('coconut_palm',x,height(x,z)-.035,z,Math.atan2(-dz,dx),h/9.76,132);
+    palmNew.scale.x*=.93;palmNew.scale.z*=.93;
+    crown(X,Z,h*.51,.88);return;
+  }
   const mid = [x + dx * 0.62, h * 0.56, z + dz * 0.62];
   root.rod([x, -0.03, z], mid, 0.22, 0.16, '#d9cbbc', 8, 'palm', h * 0.28);
   root.rod(mid, [X, h, Z], 0.16, 0.121, '#c1b7ae', 8, 'palm', h * 0.23);

@@ -1,3 +1,4 @@
+import {readyAsia,goods} from './asia.js';
 import {surveyedEdges} from './survey.js';
 import { shopfront } from './porch.js';
 // Interpretations of DPU Banyumas route 85 photographs, STA 1+200 to
@@ -33,7 +34,8 @@ export function shop() {
       p.box(s*(2.41-.054*j),1.75,3.94,.036,3,.06,'#54504d');
   }
   // Recessed shelves, frame, counter and rolling shutter.
-  for(let k=0;k<4;k++) {
+  if(readyAsia())goods(p);
+  else for(let k=0;k<4;k++) {
     p.box(-1.17,.61+.49*k,2.22,1.94,.05,.46,'#84624a');
     for(let i=0;i<9;i++)
       p.box(-1.99+i*.206,.763+.49*k,2.25,.154,.235+.07*Math.sin(i+k),.18,

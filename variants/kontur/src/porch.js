@@ -1,8 +1,12 @@
+import {readyAsia,place} from './asia.js';
 import {shopPlan} from './section';
 import { lamps,wall,shade,label,material,canvasMap } from './kit.js';
 const {sin,cos,PI}=Math;
 // Turned earthenware with a lip, potting soil, and arching ribbed leaves.
 export function pot(p,x,y,z,h,seed=0){
+  if(readyAsia()&&p.level!==undefined&&Math.hypot(p.x,p.z)<98){
+    const [X,Z]=p.xz(x,z);place('potted_plant',X,p.level+y,Z,p.yaw+seed,h*2.45,35);return;
+  }
   const rings=[[0,.32],[.06,.35],[.1,.33],[.74,.46],[.8,.51],[.92,.51],[.97,.46]];
   const color=['#a04e31','#725a46','#b56e46','#68675e'][seed%4];
   for(let i=1;i<rings.length;i++){
@@ -103,17 +107,17 @@ export function shopfront(p){
   sign.box(0,4.18,.029,1.307,.029,.016,'#b3c6c5');
   sign.box(0,3.852,.029,1.255,.057,.016,'#789da7');
   // Goods in perspective, individual shelves and hanging strips of sachets.
-  for(let k=0;k<4;k++)for(let i=0;i<9;i++){
+  if(!readyAsia())for(let k=0;k<4;k++)for(let i=0;i<9;i++){
     packet(p,-1.99+i*.206,.641+.49*k,2.346,.181,.218+.06*(.5+.5*sin(i+k)),(k*3+i)%8);
   }
   for(let u=0;u<6;u++)for(let j=0;j<7;j++){
     packet(p,-1.89+u*.154,2.61-j*.145+.011*sin(u*2),3.91+.04*sin(j*.48+u),.147,.141,(u+1)%8);
   }
   for(let i=0;i<11;i++){
-    bottle(p,.31+i*.135,1.385,3.17,.051,.28+.06*cos(i),['#6a913f','#824b21','#6fadb4'][i%3],['#933723','#247867','#b87922'][i%3]);
+    if(!readyAsia())bottle(p,.31+i*.135,1.385,3.17,.051,.28+.06*cos(i),['#6a913f','#824b21','#6fadb4'][i%3],['#933723','#247867','#b87922'][i%3]);
     p.box(.27+i*.15,.806,3.51,.136,.9,.038,i%2?'#92633d':'#724b32');
   }
-  for(let i=0;i<3;i++)bottle(p,-1.61+i*.349,.245,3.38,.152,.53,'#47819a','#2f526c');
+  if(!readyAsia())for(let i=0;i<3;i++)bottle(p,-1.61+i*.349,.245,3.38,.152,.53,'#47819a','#2f526c');
   wall(p,0,0,4.064,5.53,.217,true,[1.22,1.12,1.04]);
   for(let j=0;j<shopPlan.steps;j++){
     const q=p.at(.14,4.06+(j+.5)*shopPlan.tread);

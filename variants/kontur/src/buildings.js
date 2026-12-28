@@ -1,3 +1,4 @@
+import {readyAsia} from './asia.js';
 import {southHouse} from './survey.js';
 import { height, mainX, westZ, originalCount, homes, schools, dist } from './geo';
 import { root, Plot, sample, rnd, pi, cos, sin, shade, wall, panel, lamplight } from './kit.js';
@@ -418,7 +419,7 @@ export function utilities() {
       p.post(0, 0, z===-44.1?.09:.13, 7.42, z===-44.1?'#373937':'#756f63', 9);
       p.block(0, 0, 0.23, 0.23, 7.42);
       p.box(0, 6.92, 0, 1.03, 0.073, 0.12, '#4a5051');
-      if(z!==-44.1)p.box(0,5.41,0,.38,.42,.33,'#5a5851');
+      if(z!==-44.1&&(!readyAsia()||(z!==-18&&z!==66)))p.box(0,5.41,0,.38,.42,.33,'#5a5851');
       if(Math.abs(z)>100)for (let n = 0; n < 4; n++) {
         const c = n === 3 ? '#eae2ca' : n % 2 ? '#41454a' : '#d4513e';
         p.rod([0, 0.31 * n, 0], [0, 0.31 * n + 0.305, 0], 0.153, 0.154, c, 8);

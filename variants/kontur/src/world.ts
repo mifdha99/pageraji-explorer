@@ -1,3 +1,4 @@
+import {loadAsia,accents,updateAsia} from './asia.js';
 import {adjust,maxScale} from './phone';
 import { joinValley } from './valley.js';
 import { peak,river } from './trek.js';
@@ -60,6 +61,7 @@ export async function createWorld(
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(55, 1, 0.055, 2850);
   await next('Membentuk jalan dan permukaan tanah…');
+  const packageAsia=loadAsia(scene,canvas);
   foundations();
   const clouds = sky(scene),
     light = lights(scene, renderer, true);
@@ -70,6 +72,7 @@ export async function createWorld(
   flush(scene);
   await next('Menempatkan bangunan dan penghalang…');
   seedForLayer(126483);
+  await packageAsia;
   buildings();
   utilities();
   vehicles();
@@ -92,6 +95,7 @@ export async function createWorld(
   seedForLayer(19771);
   orchardGaps();
   flush(scene);
+  accents();
   bakeDaylight(meshes);
   const weather = atmosphere(scene, clouds, light, gpu);
   const leaves=botany(scene,gpu);
@@ -350,6 +354,7 @@ export async function createWorld(
       scene.fog.far=overhead?Math.max(range.far,watch?440:235):range.far+(165-range.far)*k*(1-conditions.fog);
     }
     expedition(camera,conditions,t,overhead);
+    updateAsia(focus,t,conditions,quality,!!gpu);
     leaves(focus,t,conditions,quality);
     life(film?{x:film.x,z:film.z,cinema:false}:player,camera,dt,conditions,study||!!film&&!simulation,!!film&&simulation);
     neighbourhood(focus,camera,conditions,!study&&(film?simulation:effects.life));

@@ -1,3 +1,4 @@
+import {parked} from './asia.js';
 import { Plot, shade, cos, sin, tau, pi } from './kit.js';
 import { mainX, westZ } from './geo';
 const rubber = '#191a1c',
@@ -11,6 +12,7 @@ function bike(x, z, yaw, paint, helmet = false) {
   const box = (x, y, z, w, h, d, c) => p.box(x, y, z, w, h, d, c, 'vehicle');
   p.block(0, 0, 1.925, 0.55, 1.24);
   p.ao(0, 0, 2.82, 1.31, 0.049);
+  if(parked(p,helmet))return;
   // Cross-sections lofted from rear to front. Upward highlights break up the curved surfaces.
   function shell(sections, color, n = 12) {
     let prev;

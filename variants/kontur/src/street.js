@@ -1,3 +1,4 @@
+import {place,readyAsia} from './asia.js';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -109,10 +110,27 @@ function car(root){
   };
 }
 function stall(parent){
-  const root=group(parent,1.695,groundY(1.695,-9.46)+.011,-9.46);
+  const cx=readyAsia()?2.14:1.695;
+  const root=group(parent,cx,groundY(cx,-9.46)+.011,-9.46);
   root.rotation.y=.29;
   const timber=material(0x805336), metal=material(0x98a19e,.4,.39),red=material(0x7d3627);
   const light=glow(0xffbe6b);
+  const imported=readyAsia();
+  if(imported){
+    place('bakso_cart_aluminium',0,.01,0,0,.94,30,root);
+    // Furnish the existing simulated stall only during its opening hours.
+    const side=group(parent,4.87,groundY(4.87,-7.49)-.012,-7.49);
+    side.rotation.y=1.56;
+    // Slope across the apron. Fit chair feet separately from the table.
+    const seatY=x=>groundY(side.position.x+x*cos(side.rotation.y),side.position.z-x*sin(side.rotation.y))-side.position.y-.012;
+    place('wooden_table',0,0,0,0,.76,18,side);
+    place('plastic_chair',.79,seatY(.79),0,-1.48,.96,18,side);
+    place('plastic_chair',-.79,seatY(-.79),0,1.6,.96,18,side);
+    place('fish_sauce',.14,.57,.09,0,.82,18,side);
+    place('chili_sauce',.24,.57,.08,0,.94,18,side);
+  }
+  let label;
+  if(!imported){
   for(const x of [-.57,.57]){
     for(const z of [-.27,.27])box(root,timber,x,1.02,z,.047,2.05,.047);
   }
@@ -125,12 +143,13 @@ function stall(parent){
     c.font='bold 73px sans-serif';c.textAlign='center';c.fillStyle='#ffda83';c.shadowColor='#fa6824';c.shadowBlur=11;
     c.fillText('BAKSO',256,84);
   });
-  const label=new T.MeshBasicMaterial({map:sign,side:T.DoubleSide});
+  label=new T.MeshBasicMaterial({map:sign,side:T.DoubleSide});
   mesh(root,new T.PlaneGeometry(1.33,.301),label,0,1.818,.544);
   box(root,light,0,1.833,.189,1.11,.035,.058);
   mesh(root,new T.CylinderGeometry(.202,.186,.295,20),metal,.306,1.09,0);
   mesh(root,new T.TorusGeometry(.2,.012,6,22),metal,.306,1.242,0).rotation.x=PI/2;
   for(let i=0;i<4;i++)mesh(root,new T.CylinderGeometry(.107,.062,.069,16),metal,-.316,1+i*.046,0);
+  }else box(root,light,0,1.51,.06,.7,.024,.034);
   const vapor=canvasMap(64,64,(c)=>{
     const grad=c.createRadialGradient(32,32,0,32,32,32);
     grad.addColorStop(0,'#fffaf2dd');grad.addColorStop(1,'#fffaf200');
@@ -144,7 +163,7 @@ function stall(parent){
     const power=clamp(c.gold+c.glow*2,0,1);
     const pulse=.68+power*(.8+.05*sin(t*2.17));
     light.color.setRGB(1,.59,.32).multiplyScalar(pulse);
-    label.color.setRGB(1,.96,.87).multiplyScalar(pulse);
+    if(label)label.color.setRGB(1,.96,.87).multiplyScalar(pulse);
     steam.forEach((m,i)=>{
       const f=(i/8+t*.59)%1;
       m.position.set(.31+.14*f*sin(7*f+t)+c.wind*f*.31,1.25+.55*f,.066*sin(t*3+f*6));
