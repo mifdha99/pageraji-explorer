@@ -1,3 +1,4 @@
+import {loadPBR} from './pbr.js';
 import {loadAsia,accents,updateAsia} from './asia.js';
 import {adjust,maxScale} from './phone';
 import { joinValley } from './valley.js';
@@ -61,6 +62,7 @@ export async function createWorld(
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(55, 1, 0.055, 2850);
   await next('Membentuk jalan dan permukaan tanah…');
+  const finishes=gpu?loadPBR(mats,meshes,canvas):null;
   const packageAsia=loadAsia(scene,canvas);
   foundations();
   const clouds = sky(scene),
@@ -95,11 +97,11 @@ export async function createWorld(
   seedForLayer(19771);
   orchardGaps();
   flush(scene);
-  accents();
+  accents(canvas,!!gpu);
+  const wetMaterials=await finishes;
   bakeDaylight(meshes);
   const weather = atmosphere(scene, clouds, light, gpu);
   const leaves=botany(scene,gpu);
-  const optics=lens(gpu);
   const mirror = roadMirror(gpu, scene, clouds);
   await next('Menata Kali Logawa dan batuan sungai…');
   const expedition=await joinValley(scene,!!gpu,next);
@@ -114,6 +116,7 @@ export async function createWorld(
   const life=village(scene,actor.pedestrian);
   scene.add(actor.root);
   const sun = scene.children.find((s): s is T.DirectionalLight => s instanceof T.DirectionalLight)!;
+  const optics=lens(gpu,scene,sun);
   let balance={k:1,good:0};
   let scale = 1,
     viewRadius = 60,
@@ -196,13 +199,9 @@ export async function createWorld(
     scale = Math.min(devicePixelRatio, q.ratio);
     viewRadius = gpu ? q.detail : Math.min(q.detail, 36);
     if (gpu) {
-      // Reuse the existing texture signal as relief, with no extra asset downloads.
-      for (const [key, scale] of Object.entries({ roof: 0.023, cement: 0.009, palm: 0.016,
-        teras: 0.006, gravel: 0.014 })) {
-        const mat = Reflect.get(mats, key) as T.MeshLambertMaterial;
-        mat.bumpMap = level === 'Rendah' ? null : mat.map;
-        mat.bumpScale = scale;
-      }
+      const porch=Reflect.get(mats,'teras') as T.MeshLambertMaterial;
+      porch.bumpMap=level==='Rendah'?null:porch.map;
+      porch.bumpScale=.006;
       const S = sun.shadow;
       S.map?.dispose();
       S.map = null;
@@ -353,6 +352,7 @@ export async function createWorld(
       scene.fog.near=range.near;
       scene.fog.far=overhead?Math.max(range.far,watch?440:235):range.far+(165-range.far)*k*(1-conditions.fog);
     }
+    wetMaterials?.(conditions.water);
     expedition(camera,conditions,t,overhead);
     updateAsia(focus,t,conditions,quality,!!gpu);
     leaves(focus,t,conditions,quality);
@@ -365,9 +365,16 @@ export async function createWorld(
     }
 
     clouds.position.copy(camera.position);
-    mirror.update(camera, conditions, t, balance.k<.83?'Rendah':quality, scale);
-    if(optics&&effects.natural&&(film||balance.k>.70))optics.draw(scene,camera,conditions,quality,scale,reduced.matches?0:player.turning);
-    else renderer.render(scene,camera);
+    const tier=film||study?1:balance.k;
+    const passQuality=tier<.84?'Rendah':quality;
+    const enabled=!!gpu&&effects.natural;
+    const reflected=mirror.update(camera,conditions,t,passQuality,enabled&&effects.reflections&&tier>.67);
+    let post='off';
+    if(optics&&enabled){
+      post=optics.draw(scene,camera,conditions,passQuality,scale,reduced.matches?0:player.turning,tier>.67);
+    }else renderer.render(scene,camera);
+    if(canvas.dataset.mirror!==reflected)canvas.dataset.mirror=reflected;
+    if(canvas.dataset.light!==post)canvas.dataset.light=post;
     if (gpu && !film && !study && t>1) {
       elapsed += dt;
       frames++;
@@ -417,6 +424,7 @@ export async function createWorld(
       stream?.dispose();
       scene.traverse((obj) => {
         if (obj instanceof T.Mesh || obj instanceof T.LineSegments) {
+          if(obj instanceof T.InstancedMesh)obj.dispose();
           obj.geometry.dispose();
           obj.material.map?.dispose();
           obj.material.normalMap?.dispose();

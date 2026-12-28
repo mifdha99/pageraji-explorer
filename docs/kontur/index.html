@@ -13,8 +13,8 @@
       content="Jelajah virtual 3D Pageraji, Cilongok, Banyumas. Rekonstruksi berbasis OpenStreetMap dalam radius 500 meter. Susuri jalan desa, tepi Kali Logawa dan lereng Slamet dalam satu peta. Atur jam dan cuaca untuk melihat perubahan suasana desa."
     />
     <link rel="icon" href="./assets/icon-DC70gznj.svg" />
-    <script type="module" crossorigin src="./assets/index-B4mKOg1P.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-mqpV95tA.css">
+    <script type="module" crossorigin src="./assets/index-GPnoplad.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CkIcEfKN.css">
   </head>
   <body data-screen="home">
     <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
@@ -268,7 +268,17 @@
       </div>
       <h3>Kualitas grafis</h3><p id="pocoInfo"></p>
       <div id="quality"><button>Rendah</button><button>Sedang</button><button>Tinggi</button></div>
-      <label class="row" for="natural">Efek cahaya ekstra<input id="natural" type="checkbox" checked /></label>
+      <label class="row" for="natural">Efek cahaya &amp; warna<input id="natural" type="checkbox" checked /></label>
+      <fieldset id="optical">
+        <legend>Gaya gambar</legend>
+        <label class="row" for="grade">Warna
+          <select id="grade"><option>Netral</option><option selected>Alami</option><option>Sinema</option><option>Hangat</option></select>
+        </label>
+        <label class="row" for="reflections">Pantulan air &amp; aspal<input id="reflections" type="checkbox" checked /></label>
+        <label class="row" for="bloom">Pendar lampu<input id="bloom" type="checkbox" checked /></label>
+        <label class="row" for="volume">Cahaya volumetrik<input id="volume" type="checkbox" checked /></label>
+        <p id="lightingInfo">Pantulan dan cahaya volumetrik menyesuaikan beban grafis. Pendar paling jelas saat malam.</p>
+      </fieldset>
       <label class="row" for="life">Aktivitas desa<input id="life" type="checkbox" checked /></label>
       <label class="row" for="zoom">Jarak kamera <output id="zoomOut"></output></label
       ><input id="zoom" type="range" step=".05" />

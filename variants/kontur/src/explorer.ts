@@ -5,7 +5,7 @@ let trip:ReturnType<typeof journey>|undefined;
 import {studio} from './studio';
 let film:ReturnType<typeof studio>|undefined;
 import { cleanScreen } from './cleanScreen';
-import { effects } from './optics.js';
+import { effects,grades } from './optics.js';
 import { Explorer } from './controller';
 import { get, inputs } from './input';
 import { currentRoad, fromMeters, radius, mainX } from './geo';
@@ -41,7 +41,7 @@ const saved = () => {
 const preference = saved() || import.meta.env.VITE_QUALITY;
 let quality: Quality = Object.hasOwn(settings.quality, preference)
   ? preference
-  : !fastPhone
+  : query.matches&&!fastPhone
     ? 'Rendah'
     : 'Sedang';
 let world: Awaited<ReturnType<typeof createWorld>> | undefined;
@@ -117,6 +117,10 @@ function hud() {
     diagnostic.textContent = [
       fps.toFixed(1) + ' FPS · ' + world.backend,
       quality + ' · ' + view.width + '×' + view.height,
+      ...(world.backend==='WebGL 2'?[
+        'PBR '+(view.dataset.pbr??'–')+' · Instans '+(view.dataset.activeInstances??'–')+' / '+(view.dataset.instances??'–'),
+        (view.dataset.light||'–')+' · Pantulan '+(view.dataset.mirror||'–')
+      ]:[]),
       'X ' + x.toFixed(2) + '  Z ' + z.toFixed(2) + '  Y ' + y.toFixed(2),
       'Kamera ' +
         (((((yaw * 180) / Math.PI) % 360) + 360) % 360).toFixed(1) +
@@ -149,17 +153,32 @@ function street() {
       Math.round(((((player.yaw * 180) / Math.PI) % 360) + 360) % 360);
   }
 }
-for(const key of ['natural','life'] as const){
+const preview=new URLSearchParams(location.search).get('visual')==='sinema';
+const optical=get<HTMLFieldSetElement>('optical');
+const grade=get<HTMLSelectElement>('grade');
+try{
+  const stored=localStorage.getItem('pageraji-grade');
+  if(stored&&grades.includes(stored))effects.grade=stored;
+}catch{}
+if(preview)effects.grade='Sinema';
+grade.value=effects.grade;
+grade.onchange=()=>{
+  effects.grade=grade.value;
+  try{localStorage.setItem('pageraji-grade',grade.value)}catch{}
+};
+for(const key of ['natural','life','reflections','bloom','volume'] as const){
   const option=get<HTMLInputElement>(key);
-  try{const value=localStorage.getItem('pageraji-'+key);effects[key]=value?value==='on':key!=='natural'||fastPhone;}catch{}
+  try{const value=localStorage.getItem('pageraji-'+key);if(value)effects[key]=value==='on';}catch{}
+  if(preview&&key!=='life')effects[key]=true;
   option.checked=effects[key];
   option.onchange=()=>{
     effects[key]=option.checked;
     try{localStorage.setItem('pageraji-'+key,option.checked?'on':'off');}catch{}
-    if(key==='natural')world?.change(quality);
+    if(key==='natural')optical.disabled=!option.checked||world?.backend==='Canvas CPU';
   };
 }
-get('pocoInfo').textContent='Profil '+phoneName+' · Target 30 FPS · Resolusi otomatis';
+optical.disabled=!effects.natural;
+get('pocoInfo').textContent='Profil '+(query.matches?phoneName:'WebGL')+' · Target 30 FPS · Resolusi otomatis';
 const qualityButtons = [...document.querySelectorAll<HTMLButtonElement>('#quality button')];
 function syncQuality() {
   qualityButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === quality)));
@@ -577,6 +596,11 @@ async function start() {
     ready = true;
     load.hidden = true;
     play.disabled = false;
+    if(world.backend==='Canvas CPU'){
+      optical.disabled=true;
+      get('pocoInfo').textContent='Profil Canvas CPU · Resolusi otomatis';
+      get('lightingInfo').textContent='Mode Canvas CPU aktif. Paket grafis lengkap memerlukan WebGL 2.';
+    }
     get('route85').hidden = world.credits !== undefined;
     get<HTMLButtonElement>('skyButton').disabled = false;
     for (const btn of buttons) btn.disabled = world.credits !== undefined;
@@ -596,7 +620,7 @@ async function start() {
         if(params.get('panorama')==='1')trip.aerial(true);
         if(params.has('jam')){
           const hour=Number(params.get('jam'))||0;
-          Object.assign(climate,makeClimate({minute:[480,740,1050,540][hour],preset:hour===3?'Kabut':'Cerah'}));
+          Object.assign(climate,makeClimate({minute:[480,740,1050,540,1200][hour]??480,preset:params.get('basah')==='1'?'Usai hujan':hour===3?'Kabut':'Cerah'}));
           syncAtmosphere();
         }
         if(params.get('bersih')==='1'&&!document.body.classList.contains('clean'))get('visibility').click();

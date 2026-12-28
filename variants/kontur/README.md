@@ -6,6 +6,17 @@ Di dalam radius 500 m, dasar ketinggian menggunakan [DEMNAS BIG](https://geoserv
 
 Buka Peta perjalanan untuk melihat garis setiap 5 m, profil 60 m di depan pemain dan tinggi perkiraan pada titik yang diketuk di desa. Versi ini memakai avatar generik dari proyek utama. Catatan berikut mendokumentasikan fitur dasar.
 
+## Cahaya dan material WebGL 2
+
+[Desa sesudah hujan](https://mifdha99.github.io/pageraji-explorer/kontur/?rute=desa&jam=2&visual=sinema&basah=1) · [Lampu malam](https://mifdha99.github.io/pageraji-explorer/kontur/?rute=desa&jam=4&visual=sinema&basah=1&kamera=fpp) · [Pagi di Logawa](https://mifdha99.github.io/pageraji-explorer/kontur/?alam=logawa&pos=2&jam=0&visual=sinema)
+
+Di **Pengaturan → Kualitas grafis**, pilih warna Netral, Alami, Sinema atau Hangat. Pantulan, pendar lampu dan cahaya volumetrik bisa diatur sendiri. Tautan dengan `visual=sinema` mengaktifkan ketiganya dan memilih Sinema untuk sesi tersebut. Buka tautan tanpa parameter itu untuk memakai preferensi yang disimpan. Diagnostik FPS menampilkan status efek aktif. Pada mode Canvas CPU, kontrol utama menjalankan penghalusan gambar sederhana.
+
+* Geometri berulang dari [paket Asia](ASIA.md) dikelompokkan per model. Matriks posisi, ukuran dan kemiringan asli dipertahankan. Rumpun kecil tambahan bersifat ilustratif dan mengikuti titik rumput tepi jalan, dengan pengecualian akses masuk dan penghalang. Hanya objek dalam jangkauan yang dikirim ke GPU.
+* Enam set permukaan dari Poly Haven ([lisensi CC0](https://polyhaven.com/license)) mengikuti UV dan warna aset dasar. Paket `src/materials.bin` berurutan [genteng](https://polyhaven.com/a/roof_tiles), [batang palem](https://polyhaven.com/a/palm_tree_bark), [tanah](https://polyhaven.com/a/brown_mud_dry), [rumput](https://polyhaven.com/a/grass_ground), [beton](https://polyhaven.com/a/concrete_moss), [aspal](https://polyhaven.com/a/aerial_asphalt_01). Setiap pasangan menyimpan normal OpenGL dan peta gabungan oklusi sekitar di kanal merah serta kekasaran di kanal hijau. Setiap WebP didahului panjang data uint32 little-endian. Data ini tidak memakai foto survei sebagai tekstur. Jika unduhan gagal, material dasar tetap tersedia.
+* Kamera pantul menggunakan bidang lokal jalan basah atau kemiringan rata-rata sungai. Pantulan merupakan pendekatan untuk permukaan bergelombang, dengan pembaruan berkala dan sisi terpanjang 192, 320 atau 512 piksel. Objek bergerak tertentu tidak masuk lapisan pantulan.
+* Pendar memakai ambang intensitas sebelum pengaburan dua arah. HDR dipakai bila perangkat mendukung target render floating point. Hamburan cahaya mengikuti jarak ke permukaan, bayangan matahari dan dua lampu terdekat. Kualitas menentukan jumlah sampel sepanjang sinar, yaitu 6, 10 atau 14. Ketika skala dinamis turun hingga 67% atau lebih rendah saat berjalan, pantulan dan hamburan berhenti sementara. Target 30 FPS bergantung pada perangkat.
+
 # Pageraji Explorer • Survei 2025
 
 [Jelajah satu peta](https://mifdha99.github.io/pageraji-explorer/kontur/) · [Rumah hijau](https://mifdha99.github.io/pageraji-explorer/kontur/?sta=1100) · [Toko GP](https://mifdha99.github.io/pageraji-explorer/kontur/?sta=1200) · [Pagar putih](https://mifdha99.github.io/pageraji-explorer/kontur/?sta=1300)

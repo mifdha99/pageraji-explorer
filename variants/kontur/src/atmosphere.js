@@ -229,6 +229,7 @@ export function atmosphere(scene, sphere, light, gpu) {
       mats.windows.emissive.setRGB(5.6, 2.24, 0.58).multiplyScalar(c.glow);
       mats.pools.opacity = c.glow * (gpu ? 0.38 : 0.68);
       mats.bulbs.color.setRGB(0.72 + 1.5 * c.glow, 0.69 + 0.71 * c.glow, 0.57 + 0.31 * c.glow);
+      if(gpu)mats.bulbs.color.multiplyScalar(1+2.15*c.glow);
       animated.strength.value = c.wind;
     }
     sky(c);

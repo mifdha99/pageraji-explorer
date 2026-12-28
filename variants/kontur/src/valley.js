@@ -1,3 +1,4 @@
+import {riverSurface} from './reflections.js';
 import * as T from 'three';
 import {mats,imageMap} from './kit.js';
 
@@ -7,8 +8,9 @@ const clock={value:0},sunColor={value:new T.Color(1,1,1)};
 // Surface ripples ride downstream. Two decorrelated normal samples approximate
 // the short wave trains. White water is restricted to the pools around rocks.
 function water(foam){
+ const wave=imageMap('worn_asphalt_nor_gl');wave.colorSpace=T.NoColorSpace;
  return new T.ShaderMaterial({
-  uniforms:{t:clock,n:{value:imageMap('worn_asphalt_nor_gl')},sun:sunColor},
+  uniforms:{...riverSurface,t:clock,n:{value:wave},sun:sunColor},
   transparent:foam,depthWrite:!foam,side:T.DoubleSide,vertexColors:true,
   vertexShader:`
    varying vec3 pos,shade;
@@ -20,7 +22,9 @@ function water(foam){
    }`,
   fragmentShader:`
    varying vec3 pos,shade;
-   uniform float t;uniform vec3 sun;uniform sampler2D n;
+   uniform float t;uniform vec3 sun;uniform sampler2D n,sheet;
+   uniform mat4 mirrorProjection;
+   uniform float reflection;
    void main(){
     vec2 st=pos.xz;
     vec2 a=texture2D(n,st*vec2(.05,.23)-vec2(.019,.18)*t).xy-.5;
@@ -37,7 +41,17 @@ function water(foam){
     water+=vec3(1.,.86,.56)*pow(max(dot(ref,normalize(vec3(.35,.46,-1.))),0.),154.)*1.5;
     water+=.059*pow(max(0.,riffle),6.)*ripple;
     water=mix(water,vec3(.59,.74,.86),smoothstep(70.,201.,length(cameraPosition-pos)));
-    ${foam?'gl_FragColor=vec4(sun*vec3(.82,.98,.92),smoothstep(.15,.8,shade.g)*(.23+.65*ripple));':'gl_FragColor=vec4(water*sun,1.);'}
+    vec3 lit=water*sun;
+    if(reflection>0.){
+      vec4 projected=mirrorProjection*vec4(pos,1.);
+      vec2 uv=projected.xy/max(.001,projected.w)*.5+.5;
+      float edge=smoothstep(.0,.052,min(min(uv.x,uv.y),1.-max(uv.x,uv.y)));
+      vec2 warp=N.xz*vec2(.033,.096)+vec2(.003*fold,.004*riffle);
+      vec3 sceneLight=texture2D(sheet,clamp(uv+warp,.002,.998)).rgb;
+      float weight=edge*reflection*(.26+.59*fres)*(1.-smoothstep(51.,120.,length(cameraPosition-pos)));
+      lit=mix(lit,sceneLight,weight);
+    }
+    ${foam?'gl_FragColor=vec4(sun*vec3(.82,.98,.92),smoothstep(.15,.8,shade.g)*(.23+.65*ripple));':'gl_FragColor=vec4(lit,1.);'}
     #include <colorspace_fragment>
    }`
  });
@@ -110,15 +124,17 @@ function* chunks(g){
  }
 }
 export async function joinValley(scene,gpu,next){
- const far=distant(gpu);scene.add(far.mesh);
+ const far=distant(gpu);scene.add(far.mesh);far.mesh.layers.enable(1);
  const rock=mats.gravel.map,texture={
-  upland:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:imageMap('grass_ground'),color:new T.Color(2.88,2.86,2.88)}),
+  upland:mats.grass.clone(),
   lava:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:rock,color:new T.Color(2.9,4.4,6.8)}),
   flag:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),
-  earth:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:mats.gravel.map,color:new T.Color(3.87,3.81,3.74)}),
+  earth:mats.gravel.clone(),
   current:gpu?water(false):new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),froth:gpu?water(true):new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.43}),
   fronds:mats.fronds.clone(),palm:mats.palm.clone(),leaf:mats.leaf.clone(),solid:mats.solid,
  };
+ texture.upland.color.setRGB(2.88,2.86,2.88);
+ texture.earth.color.setRGB(3.87,3.81,3.74);
  texture.lava.flatShading=false;
  texture.lava.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
@@ -150,6 +166,7 @@ export async function joinValley(scene,gpu,next){
   for(const {g,name,part} of out){
    for(const geometry of chunks(g)){
     const mesh=new T.Mesh(geometry,texture[name]);
+    if(name!=='current'&&name!=='froth')mesh.layers.enable(1);
     mesh.name=part;mesh.receiveShadow=true;
     mesh.castShadow=['lava','fronds','palm','flag','solid'].includes(name);
     mesh.visible=false;mesh.matrixAutoUpdate=false;

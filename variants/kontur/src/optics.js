@@ -1,15 +1,19 @@
+import {scattering} from './scattering.js';
 import * as T from 'three';
 
 // Single spatial resolve for WebGL 2. Depth stays in camera metres so detail
 // follows geometry, independent of screen density and of dynamic render scale.
-export const effects={natural:true,life:true};
+export const grades=['Netral','Alami','Sinema','Hangat'];
+export const effects={natural:true,life:true,reflections:true,bloom:true,volume:true,grade:'Alami'};
 const shader=`
 varying vec2 st;
 uniform sampler2D image;
 uniform sampler2D zMap;
 uniform vec2 texel,clipDist;
 uniform float focal,sunlit,gold,turn;
-uniform int samplesAO;
+uniform int samplesAO,grade;
+uniform sampler2D bloomMap,shafts;
+uniform float gain,fogLight;
 float depthAt(vec2 p){
  float d=texture2D(zMap,p).r;
  return clipDist.x*clipDist.y / (clipDist.y-d*(clipDist.y-clipDist.x));
@@ -51,19 +55,37 @@ void main(){
    shade/=float(samplesAO);
  }
  c*=1.-.52*shade*(1.-smoothstep(15.,32.,z));
- vec3 halo=vec3(0.);
- if(samplesAO>2){
-  halo=(readTone(st+5.*x+2.*y)+readTone(st-5.*x-2.*y)+readTone(st+5.*y-2.*x)+readTone(st-5.*y+2.*x))*.25;
-  c+=.105*max(halo-.85,vec3(0.));
- }
- vec3 lightColor=vec3(1.028,1.002,.965)+gold*vec3(.04,.003,-.025);
- c*=mix(vec3(.97,1.015,1.05),lightColor,smoothstep(.13,.77,l)*sunlit);
- c=mix(vec3(luma(c)),c,.913);
  // Restrict camera blur to the edges, with a depth test at silhouettes.
  if(abs(turn)>.25&&samplesAO>2){
    vec2 d=vec2(clamp(turn,-3.,3.)*texel.x*.69,0.);
    float weight=smoothstep(.1,.59,length(st-.5))*(1.-smoothstep(.1,.39,abs(depthAt(st+d)-z)));
    c=mix(c,.5*(readTone(st+d)+readTone(st-d)),weight*.23);
+ }
+ // Accumulate scattering and lens diffusion in linear radiance.
+ vec3 rgb=max(c,vec3(0.));rgb*=rgb;
+ if(fogLight>.5){
+   vec4 veil=texture2D(shafts,st);
+   vec2 ndc=st*2.-1.;
+   float range=min(32.,z*length(vec3(ndc*vec2(texel.y/texel.x,1.)/(2.*focal*texel.y),1.)));
+   float confidence=1.-smoothstep(.7,.95+.24*range,abs(veil.a*32.-range));
+   rgb+=veil.rgb*confidence;
+ }
+ if(gain>0.)rgb+=gain*texture2D(bloomMap,st).rgb;
+ c=sqrt(rgb);
+ float mid=luma(c),light=smoothstep(.10,.82,mid);
+ if(grade==1){
+   vec3 white=vec3(1.024,1.002,.974)+gold*vec3(.04,.003,-.025);
+   c*=mix(vec3(.977,1.007,1.034),white,light*sunlit);
+   c=mix(vec3(luma(c)),c,.95);
+ }else if(grade==2){
+   c*=mix(vec3(.855,1.028,1.128),vec3(1.095,1.012,.894),light);
+   c=mix(vec3(luma(c)),c,.89);
+   c=(c-.32)*1.081+.327;
+   c+=vec3(.006,.016,.024)*(1.-light);
+   c*=1.-.105*smoothstep(.18,.72,length(st-.5));
+ }else if(grade==3){
+   c*=vec3(1.079,1.017,.923);
+   c=mix(vec3(luma(c)),c,1.038);
  }
  // Roll off highlights without whitening saturated roof tiles or skin.
  c=max(vec3(0.),(c-.36)*1.057+.363);
@@ -72,21 +94,22 @@ void main(){
  gl_FragColor=vec4(c*c,1.);
  #include <colorspace_fragment>
 }`;
-export function lens(gl){
+export function lens(gl,world,sun){
   if(!gl)return null;
   const hdr=gl.extensions.has('EXT_color_buffer_float');
   const depth=new T.DepthTexture(1,1,T.UnsignedIntType);
   const rt=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,depthTexture:depth,
     colorSpace:hdr?T.LinearSRGBColorSpace:T.SRGBColorSpace});
   const screen=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1),size=new T.Vector2();
-  const u={turn:{value:0},image:{value:rt.texture},zMap:{value:depth},texel:{value:new T.Vector2()},clipDist:{value:new T.Vector2()},
+  const light=scattering(gl,hdr,rt,world,sun);
+  const u={...light.uniforms,grade:{value:1},turn:{value:0},image:{value:rt.texture},zMap:{value:depth},texel:{value:new T.Vector2()},clipDist:{value:new T.Vector2()},
     focal:{value:0},samplesAO:{value:4},sunlit:{value:1},gold:{value:0}};
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:u,depthTest:false,depthWrite:false,
     vertexShader:'varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:shader}));
   quad.frustumCulled=false;screen.add(quad);
   return {
-    draw(scene,camera,c,q,scale,turn=0){
+    draw(scene,camera,c,q,scale,turn=0,volume=true){
       u.turn.value=turn;
       gl.getDrawingBufferSize(size);
       const k=Math.min(1,scale/gl.getPixelRatio());
@@ -97,9 +120,12 @@ export function lens(gl){
       u.samplesAO.value=q==='Rendah'?2:q==='Tinggi'?6:4;
       gl.setRenderTarget(rt);
       try{gl.render(scene,camera);}finally{gl.setRenderTarget(null);}
+      light.draw(camera,c,q,effects.bloom,effects.volume&&volume);
+      u.grade.value=grades.indexOf(effects.grade);
       gl.render(screen,cam);
+      return [effects.grade,hdr?'HDR':'LDR',u.gain.value?'bloom':'',u.fogLight.value?'volume':''].filter(Boolean).join(' ');
     },
-    dispose(){rt.dispose();quad.geometry.dispose();quad.material.dispose();}
+    dispose(){light.dispose();rt.dispose();quad.geometry.dispose();quad.material.dispose();}
   };
 }
 

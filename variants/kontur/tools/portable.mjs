@@ -9,6 +9,8 @@ const asset=data(dir+'penjelajah.glb','model/gltf-binary');
 const result=await build({entryPoints:['src/main.ts'],bundle:true,minify:true,write:false,
   target:'es2022',format:'iife',define:{'import.meta.env':'{}'},
   plugins:[{name:'portable',setup(plugin){
+    plugin.onLoad({filter:/pbr\.js$/},args=>({contents:load(args.path)
+      .replace("new URL('./materials.bin',import.meta.url)",JSON.stringify(data('src/materials.bin','application/octet-stream')))}));
     plugin.onLoad({filter:/asia\.js$/},args=>({contents:load(args.path)
       .replace("new URL('./asia.bin',import.meta.url)",JSON.stringify(data('src/asia.bin','application/octet-stream')))
       .replace("new URL('./asia.webp',import.meta.url)",JSON.stringify(data('src/asia.webp','image/webp')))}));

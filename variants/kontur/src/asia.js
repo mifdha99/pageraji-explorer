@@ -1,3 +1,4 @@
+import {batchStatic} from './instances.js';
 // Asia 3D Assets by PandhuWibowo, CC BY 4.0. Provenance and adaptations in ASIA.md.
 // One shared material. Each object type retains just one indexed buffer on the GPU.
 import * as T from 'three';
@@ -7,7 +8,7 @@ import {river,field} from './trek.js';
 import {riverX,width,waterY} from './paths.js';
 
 const sources = new Map();
-let layer, material;
+let layer, material, refresh;
 const clock={value:0}, wind={value:0};
 function unpack(input){
  const a=gunzipSync(input);
@@ -49,7 +50,7 @@ function unpack(input){
 }
 export async function loadAsia(scene,canvas){
  const ac=new AbortController(),id=setTimeout(()=>ac.abort(),14000);
- sources.clear();layer=undefined;
+ sources.clear();layer=refresh=undefined;
  try{
    const [geo,img]=await Promise.all([
      fetch(new URL('./asia.bin',import.meta.url),{signal:ac.signal}),
@@ -65,7 +66,11 @@ export async function loadAsia(scene,canvas){
      Object.assign(shader.uniforms,{villageTime:clock,villageWind:wind});
      shader.vertexShader='attribute float sway; uniform float villageTime, villageWind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
        #include <begin_vertex>
-       vec3 ptA=(modelMatrix*vec4(position,1.)).xyz;
+       vec4 anchor=vec4(position,1.);
+       #ifdef USE_INSTANCING
+         anchor=instanceMatrix*anchor;
+       #endif
+       vec3 ptA=(modelMatrix*anchor).xyz;
        float phaseA=dot(ptA.xz,vec2(.59,.28))+villageTime*1.33;
        float strengthA=sway*(.045+.18*villageWind)*(.73*sin(phaseA)+.27*sin(2.9*phaseA));
        transformed.xz+=strengthA*vec2(.79,.46);
@@ -118,7 +123,7 @@ export function parked(p,helmet){
  if(helmet)place('ojol_helmet',p.x-.27*Math.sin(yaw),bike.position.y+.87,p.z-.27*Math.cos(yaw),yaw+.18,.93,23);
  return true;
 }
-export function accents(){
+export function accents(canvas,gpu){
  if(!readyAsia())return;
  // Groupings match the left verge near the green house, bank, GP and white wall.
  for(const [z,offset,scale] of [[90,-3.45,.47],[89,-3.74,.4],[87,-4.25,.89],[86.4,-4,.97],[85.8,-4.3,.91],[84.7,-4.19,.73],
@@ -142,12 +147,15 @@ export function accents(){
    const x=river.x+riverX(v)+side*(width(v)+off),z=river.z+v;
    place(key,x,field(x,z)-.16,z,v*.39,s,112);
  }
+ if(gpu)refresh=batchStatic(layer,canvas);
 }
 export function updateAsia(focus,t,climate,q,gpu){
  if(!layer)return;
  clock.value=t;wind.value=climate.wind;
  const factor=gpu?(q==='Tinggi'?1.25:q==='Sedang'?1.05:.85):.75;
+ refresh?.(focus,q,factor);
  for(const m of layer.children){
+   if(m.isInstancedMesh)continue;
    const d2=(m.position.x-focus.x)**2+(m.position.z-focus.z)**2;
    m.visible=d2<(m.userData.range*factor)**2;
    m.castShadow=gpu && d2<(q==='Tinggi'?36:19)**2;
