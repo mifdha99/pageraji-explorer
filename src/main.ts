@@ -52,7 +52,7 @@ let fps = 0,
   lastHUD = 0,
   prev = 0,
   elapsed = 0;
-let checks = { ground: 0, blocked: 0, obstacles: 0 };
+let checks = { ground: 0, blocked: 0, obstacles: 0, models: 0 };
 const report = (s: string) => {
   load.textContent = s;
 };
@@ -116,6 +116,7 @@ function hud() {
         '° · ' +
         speed.toFixed(2) +
         ' m/s',
+      checks.models + ' model desa',
       checks.obstacles + ' penghalang · jalur terhalang ' + checks.blocked,
       'Pemulihan ' + player.recoveries,
     ].join('\n');
@@ -358,7 +359,7 @@ function openTool(dialog: HTMLDialogElement) {
   if (!ready || world?.credits !== undefined) return;
   input.clear();
   if (panel.open) panel.close();
-  if (dialog === travel) largeMap(player, false);
+  if (dialog === travel) largeMap(player, false, checks.models > 0);
   syncAtmosphere();
   dialog.showModal();
   dialog.scrollTop = 0;
@@ -390,18 +391,21 @@ mapCanvas.onclick=e=>{
   }
   get('pinLabel').textContent='Tujuan ditandai di minimap';
   get('unpin').hidden=false;
-  largeMap(player,false);
+  largeMap(player, false, checks.models > 0);
 };
 get('unpin').onclick=()=>{
   markPoint();get('unpin').hidden=true;
   get('pinLabel').textContent='Ketuk peta untuk menandai tujuan.';
-  largeMap(player,false);
+  largeMap(player, false, checks.models > 0);
 };
 places.forEach((place, i) => {
   const el = document.createElement('button');
+  if ('portraitYaw' in place) el.className = 'villageStop';
   el.innerHTML = '<b>' + (i + 1) + '</b>' + place.label;
   el.onclick = () => {
-    const ok = player.relocate(place);
+    const target = 'portraitYaw' in place && view.clientWidth < view.clientHeight
+      ? { ...place, yaw: place.portraitYaw } : place;
+    const ok = player.relocate(target);
     travel.close();
     hud();
     notice(ok ? place.label : 'Jalur ini belum aman. Pilih titik lain.', 1650);
@@ -409,6 +413,16 @@ places.forEach((place, i) => {
   get('places').appendChild(el);
 });
 get('reset').onclick = reset;
+// Show the model attribution in the same place as the existing map credits.
+get('accuracy').insertAdjacentHTML('afterend', `
+  <p id="villageCredits">
+    Warung makan, pos ronda, sawah dan pasar kecil adalah ilustrasi.
+    Model <a href="https://github.com/PandhuWibowo/asia-3d-assets" target="_blank" rel="noopener">Asia 3D Assets</a>
+    karya PandhuWibowo memakai lisensi
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.
+    Geometri, material dan tekstur dioptimalkan untuk Pageraji.
+  </p>
+`);
 get('data').onclick = () => {
   menu();
   const info = get<HTMLDetailsElement>('info');
@@ -551,6 +565,9 @@ async function start() {
     world = await mod.createWorld(view, player, quality, report, (s) => notice(s, 9500));
     if (disposed) return;
     checks = world.diagnostics();
+    for (const button of document.querySelectorAll<HTMLElement>('.villageStop')) {
+      button.hidden = !checks.models;
+    }
     hud();
     ready = true;
     load.hidden = true;

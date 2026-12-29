@@ -354,7 +354,9 @@ try {
     await click('locate');
     await shot(mode + '-peta');
     const list = page.locator('#places button');
-    assert.equal(await list.count(), 12);
+    assert.equal(await list.count(), 16);
+    assert.match(await page.locator('#villageCredits').textContent(), /PandhuWibowo/);
+    assert.equal(await page.locator('#places .villageStop:visible').count(), 4);
     await list.nth(1).click();
     await page.waitForSelector('#notice', { state: 'hidden' });
     await page.waitForTimeout(650);

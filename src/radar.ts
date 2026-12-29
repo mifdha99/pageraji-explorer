@@ -1,3 +1,4 @@
+import { villageStops } from './villageLayout';
 import { settings, comparisons } from './config';
 import { radius, homes, roads, mainX } from './geo';
 import type { Explorer } from './controller';
@@ -17,6 +18,7 @@ export const places = [
   { label: 'Gerbang utara', x: mainX(-449), z: -449, yaw: .076 },
   { label: 'Pagar putih', x: mainX(-76), z: -76, yaw: .034 },
   { label: 'Talud batu', x: mainX(-188), z: -188, yaw: .123 },
+  ...villageStops,
 ];
 export function radar(canvas: HTMLCanvasElement, large = false) {
   const c = canvas.getContext('2d')!,
@@ -46,7 +48,7 @@ export function radar(canvas: HTMLCanvasElement, large = false) {
     road.path.forEach(([x, z], j) => (j ? b.lineTo(x, z) : b.moveTo(x, z)));
     b.stroke();
   }
-  return (p: Explorer, plain: boolean) => {
+  return (p: Explorer, plain: boolean, hasVillage = true) => {
     c.save();
     if(!large)c.translate(-p.x,-p.z);
     c.fillStyle='#152c2d';
@@ -97,18 +99,22 @@ export function radar(canvas: HTMLCanvasElement, large = false) {
       // Four stops share the junction. Separate labels from their map anchors.
       const offsets: Record<number, [number, number]> = {
         0: [-92, 30], 6: [-72, -60], 7: [26, 72], 8: [92, 0],
-        10: [67, -41], 11: [-49, 2],
+        10: [77, -34], 11: [-68, 2],
+        12: [89, 0], 13: [-147, 2], 14: [-54, 0], 15: [54, 0],
       };
       places.forEach(({ x, z }, i) => {
+        const isVillage = i >= places.length - villageStops.length;
+        if (!hasVillage && isVillage) return;
+        const marker = isVillage ? '#72e2bb' : '#ffbc76';
         const [dx,dz] = offsets[i] ?? [Math.hypot(x - p.x, z - p.z) < 52 ? 53 : 0, 0];
         const u = x+dx, v = z+dz;
-        c.strokeStyle = '#ffbc76';
+        c.strokeStyle = marker;
         c.lineWidth = 4;
         c.beginPath();
         c.moveTo(x,z);
         c.lineTo(u,v);
         c.stroke();
-        c.fillStyle = '#ffbc76';
+        c.fillStyle = marker;
         c.beginPath();
         c.arc(u, v, 32, 0, Math.PI * 2);
         c.fill();

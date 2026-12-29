@@ -1,0 +1,72 @@
+"Asia 3D Assets" by PandhuWibowo, https://github.com/PandhuWibowo/asia-3d-assets, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+Pageraji menggunakan varian LOD1 dan LOD2. Bagian bergerak dibekukan untuk dekorasi statis. Warna material dipindah ke simpul geometri, tekstur warna diperkecil dan dikodekan ke WebP, serta geometri dikompresi dengan Meshopt. Model digabung ke dalam desa.glb. Tata letak merupakan ilustrasi dan tidak menunjukkan posisi usaha atau bangunan yang telah disurvei.
+
+01. Warung makan (warung)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/buildings/warung/warung_lod1.glb
+02. Lapak buah dan sayur (market_stall)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/buildings/market_stall/market_stall_lod1.glb
+03. Pos ronda (guard_post)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/buildings/guard_post/guard_post_lod1.glb
+04. Saung sawah (paddy_hut)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/buildings/paddy_hut/paddy_hut_lod1.glb
+05. Gerobak bakso aluminium (bakso_cart_aluminium)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/vehicles/bakso_cart_aluminium/bakso_cart_aluminium_lod2.glb
+06. Becak (becak)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/vehicles/becak/becak_lod1.glb
+07. Mobil pikap (pickup_truck)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/vehicles/pickup_truck/pickup_truck_lod1.glb
+08. Motor bebek (underbone_motorcycle)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/vehicles/underbone_motorcycle/underbone_motorcycle_lod2.glb
+09. Rumpun bambu (bamboo_clump)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/bamboo_clump/bamboo_clump_lod1.glb
+10. Pohon pisang (banana_plant)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/banana_plant/banana_plant_lod1.glb
+11. Bebatuan (boulders)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/boulders/boulders_lod1.glb
+12. Pohon kelapa (coconut_palm)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/coconut_palm/coconut_palm_lod1.glb
+13. Padi muda (rice_growing)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/rice_growing/rice_growing_lod1.glb
+14. Pohon mangga (mango_tree)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/mango_tree/mango_tree_lod1.glb
+15. Petak sawah (paddy_field)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/paddy_field/paddy_field_lod1.glb
+16. Padi menguning (rice_plants)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/rice_plants/rice_plants_lod1.glb
+17. Ikat padi (rice_sheaf)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/rice_sheaf/rice_sheaf_lod1.glb
+18. Rumpun rumput (grass_clump)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/nature/grass_clump/grass_clump_lod1.glb
+19. Galon air (water_gallon)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/products/water_gallon/water_gallon_lod1.glb
+20. Tabung gas 3 kg (gas_cylinder)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/products/gas_cylinder/gas_cylinder_lod1.glb
+21. Botol saus cabai (chili_sauce)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/products/chili_sauce/chili_sauce_lod1.glb
+22. Gelas es teh (iced_tea_glass)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/products/iced_tea_glass/iced_tea_glass_lod1.glb
+23. Mi instan dalam gelas (instant_noodle_cup)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/products/instant_noodle_cup/instant_noodle_cup_lod1.glb
+24. Botol teh (tea_bottle)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/products/tea_bottle/tea_bottle_lod1.glb
+25. Rak dagangan (store_shelf)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/products/store_shelf/store_shelf_lod1.glb
+26. Renteng kopi saset (coffee_sachets)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/products/coffee_sachets/coffee_sachets_lod1.glb
+27. Karung beras (goods_sack)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/market/goods_sack/goods_sack_lod1.glb
+28. Payung pasar (market_umbrella)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/market/market_umbrella/market_umbrella_lod1.glb
+29. Peti kayu (wooden_crate)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/market/wooden_crate/wooden_crate_lod1.glb
+30. Kursi plastik (plastic_chair)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/furniture/plastic_chair/plastic_chair_lod1.glb
+31. Bangku plastik (plastic_stool)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/furniture/plastic_stool/plastic_stool_lod1.glb
+32. Kursi kayu (wooden_chair)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/furniture/wooden_chair/wooden_chair_lod1.glb
+33. Meja kayu (wooden_table)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/furniture/wooden_table/wooden_table_lod1.glb
+34. Tanaman dalam pot (potted_plant)
+    https://github.com/PandhuWibowo/asia-3d-assets/blob/8d395aaa8c2bc3d8fb041b418bbfd67ac2f8490c/assets/interiors/potted_plant/potted_plant_lod1.glb

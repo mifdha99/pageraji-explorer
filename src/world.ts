@@ -1,4 +1,5 @@
 import {botany} from "./botany.js";
+import { loadVillageAssets, installVillageAssets } from './villageAssets';
 import { village } from './village.js';
 import { effects,lens } from './optics.js';
 import { bakeDaylight } from './daylight.js';
@@ -51,6 +52,10 @@ export async function createWorld(
     camera = new T.PerspectiveCamera(55, 1, 0.045, 650);
   await next('Membentuk jalan dan permukaan tanah…');
   foundations();
+  const villagePack = loadVillageAssets().catch(error => {
+    console.warn('Detail desa tidak tersedia.', error);
+    return null;
+  });
   const clouds = sky(scene),
     light = lights(scene, renderer, true);
   ground(scene);
@@ -62,6 +67,10 @@ export async function createWorld(
   buildings();
   utilities();
   vehicles();
+  await next('Menata warung, pos ronda, sawah dan pasar…');
+  const props = await villagePack;
+  if (props) installVillageAssets(scene, props, !gpu);
+  else warn('Aset desa belum termuat. Muat ulang untuk melihat empat lokasi tambahan.');
   flush(scene);
   seedForLayer(84679);
   await next('Menata pohon pisang, kelapa dan semak…');
@@ -183,6 +192,11 @@ export async function createWorld(
     if (Math.hypot(lastX - playerPos.x, lastZ - playerPos.z) < 2) return;
     lastX = playerPos.x;
     lastZ = playerPos.z;
+    for (const part of props ?? []) {
+      const b = part.geometry.boundingSphere!;
+      const range = part.userData.range * (!gpu ? .65 : quality === 'Rendah' ? .75 : 1);
+      part.visible = Math.hypot(b.center.x-playerPos.x,b.center.z-playerPos.z) < range+b.radius;
+    }
     for (const [obj, name] of detail) {
       const b = obj.geometry.boundingSphere!;
       const range =
@@ -338,7 +352,7 @@ export async function createWorld(
     backend: gpu ? 'WebGL 2' : 'Canvas CPU',
     diagnostics() {
       const { blocked } = blockedSamples();
-      return { blocked, obstacles: colliders.length, ground: groundY(player.x, player.z) };
+      return { blocked, models: new Set(props?.map(part => part.name)).size, obstacles: colliders.length, ground: groundY(player.x, player.z) };
     },
     dispose() {
       removeEventListener('resize', resize);

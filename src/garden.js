@@ -1,3 +1,4 @@
+import { inVillageYard } from './villageLayout';
 import {shrub,frond} from "./botany.js";
 import { localOffset } from './surface';
 import { crown } from './daylight.js';
@@ -192,6 +193,7 @@ function cassava(x, z, h) {
   sprig(x, Y - 0.191, z, h * 0.64, h * 0.61, pi * 0.44, 0.083, 0, [0.74, 0.87, 0.58], 0.117);
 }
 const court = (x, z) =>
+  inVillageYard(x,z) ||
   (x>3.8&&x<8.4&&Math.abs(z-westZ(x))<1.93) ||
   localOffset(x,z)<-.05 ||
   (x > 0 && x < 8.4 && z < -5.1 && z > -21) ||
@@ -432,6 +434,7 @@ export function outerGardens() {
     if (!palm) sprig(x, b - h * 0.16, z, w * 0.77, h * 0.53, a + pi * 0.57, 0.47, 0, [0.74, 0.81, 0.74]);
   }
   function clear(x, z) {
+    if (inVillageYard(x,z)) return false;
     if (z < -457 && z > -475 && Math.abs(x-70)<8) return false;
     return dist(x, z) > 114 && dist(x, z) < 563 && !obstacle(x, z, 1.45) && roadDistance(x, z) > 1.5;
   }

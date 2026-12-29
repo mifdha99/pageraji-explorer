@@ -1256,6 +1256,9 @@ body.photo #weatherFX {
   height: 23px;
   line-height: 23px;
 }
+#places .villageStop b {
+  background: #72e2bb;
+}
 #travel .guide {
   margin: 14px 0 5px;
 }
